@@ -49,8 +49,8 @@ import states.play.WindowBorderPulse;
 
 import substates.PauseSubState;
 import substates.GameOverSubstate;
-import substates.Endless_Substate;
-import substates.Survival_GameOptions;
+import substates.micup.Endless_Substate;
+import substates.micup.Survival_GameOptions;
 
 #if !flash
 import openfl.filters.ShaderFilter;
