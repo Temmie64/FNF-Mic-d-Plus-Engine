@@ -785,10 +785,10 @@ class FreeplayState_Psych extends MusicBeatState
 			FlxTween.color(side, 0.5, side.color, intendedBottomColor, {ease: FlxEase.backIn});
 
 			FlxTween.cancelTweensOf(innerDiscTop);
-			FlxTween.color(innerDiscTop, 0.5, innerDiscTop.color, songs[curSelected].discTopColor, {ease: FlxEase.backIn});
+			FlxTween.color(innerDiscTop, 0, innerDiscTop.color, songs[curSelected].discTopColor, {ease: FlxEase.backIn});
 
 			FlxTween.cancelTweensOf(innerDiscBottom);
-			FlxTween.color(innerDiscBottom, 0.5, innerDiscBottom.color, songs[curSelected].discBottomColor, {ease: FlxEase.backIn});
+			FlxTween.color(innerDiscBottom, 0, innerDiscBottom.color, songs[curSelected].discBottomColor, {ease: FlxEase.backIn});
 		}
 		Mods.currentModDirectory = songs[curSelected].folder;
 		discIcon.changeIcon(songs[curSelected].songCharacter);

@@ -143,6 +143,11 @@ class MenuMarathon extends MusicBeatState
 			add(emptyText);
 		}
 
+		FlxTween.tween(bg, {alpha: 1}, 0.8, {ease: FlxEase.quartInOut});
+		FlxTween.tween(side, {x: 0}, 0.8, {ease: FlxEase.quartInOut});
+		FlxG.camera.zoom = 0.6;
+		FlxTween.tween(FlxG.camera, {zoom: 1}, 0.7, {ease: FlxEase.quartInOut});
+
 		changeSelection(0);
 		new FlxTimer().start(0.35, function(_) selectable = true);
 		super.create();
@@ -331,6 +336,12 @@ class MenuMarathon extends MusicBeatState
 		Difficulty.copyFrom(songs[curSelected].difficulties);
 		curDifficulty = FlxMath.wrap(curDifficulty + change, 0, Difficulty.list.length - 1);
 		updateDifficultyDisplay();
+
+		curDifficulty.alpha = 0;
+
+		curDifficulty.y = FlxG.height - curDifficulty.height - 38;
+		FlxTween.tween(curDifficulty, {y: FlxG.height - curDifficulty.height - 8, alpha: 1}, 0.04);
+		curDifficulty.x = FlxG.width / 2 - curDifficulty.width / 2;
 	}
 
 	function updateDifficultyDisplay():Void

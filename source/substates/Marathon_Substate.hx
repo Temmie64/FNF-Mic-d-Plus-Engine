@@ -18,6 +18,8 @@ class Marathon_Substate extends MusicBeatSubstate
 	public static var curSelected:Int = 0;
 	public static var presets:Array<String>;
 
+	var blackBarThingie:FlxSprite = new FlxSprite().makeGraphic(1, FlxG.height, FlxColor.BLACK);
+
 	var menuItems:FlxTypedGroup<FlxSprite>;
 	var optionNames:Array<String>;
 	var selectable:Bool = false;
@@ -26,6 +28,11 @@ class Marathon_Substate extends MusicBeatSubstate
 	public function new()
 	{
 		super();
+		add(blackBarThingie);
+        blackBarThingie.scrollFactor.set();
+        blackBarThingie.scale.x = 0;
+        FlxTween.tween(blackBarThingie, { 'scale.x': 300}, 0.5, { ease: FlxEase.expoOut});
+
 		if (!FileSystem.isDirectory('presets/marathon'))
 			FileSystem.createDirectory('presets/marathon');
 
@@ -63,6 +70,9 @@ class Marathon_Substate extends MusicBeatSubstate
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
+
+		blackBarThingie.screenCenter();
+
 		if (!selectable || closing)
 			return;
 
@@ -80,8 +90,12 @@ class Marathon_Substate extends MusicBeatSubstate
 		{
 			closing = true;
 			FlxG.sound.play(Paths.sound('cancelMenu'), 100);
-			FlxG.state.closeSubState();
-			MenuMarathon.substated = false;
+			FlxTween.tween(blackBarThingie, { 'scale.x': 0}, 0.5, { ease: FlxEase.expoIn});
+            new FlxTimer().start(0.6, function(tmr:FlxTimer)
+            {
+                FlxG.state.closeSubState();
+                MenuMarathon.substated = false;
+            });
 			return;
 		}
 		if (controls.ACCEPT)
@@ -124,6 +138,7 @@ class Marathon_Substate extends MusicBeatSubstate
 						closing = true;
 						PlayState.campaignScore = 0;
 						FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+						FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 1500}, 0.5, { ease: FlxEase.expoIn});
 						FlxG.state.closeSubState();
 						FlxG.state.openSubState(new ChartType());
 						MenuMarathon.no = true;
@@ -133,29 +148,54 @@ class Marathon_Substate extends MusicBeatSubstate
 				}
 			case 'edit':
 				closing = true;
-				FlxG.state.closeSubState();
-				FlxG.state.openSubState(new Marathon_Edit());
+				FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 0}, 0.5, { ease: FlxEase.expoIn});
+				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+				new FlxTimer().start(0.6, function(tmr:FlxTimer)
+                {
+					FlxG.state.closeSubState();
+                    FlxG.state.openSubState(new Marathon_Edit());
+                });
 			case 'clear':
 				PlayState.storyPlaylist = [];
 				PlayState.difficultyPlaylist = [];
 				PlayState.storyFolderPlaylist = [];
-				MenuMarathon.saveCurrent();
-				FlxG.state.closeSubState();
-				FlxG.state.openSubState(new Marathon_Substate());
+				FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 0}, 0.5, { ease: FlxEase.expoIn});
+				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+				new FlxTimer().start(0.6, function(tmr:FlxTimer)
+				{
+					MenuMarathon.saveCurrent();
+					FlxG.state.closeSubState();
+					FlxG.state.openSubState(new Marathon_Substate());
+				});
 			case 'save':
 				closing = true;
 				Substate_PresetSave.coming = 'Marathon';
-				FlxG.state.closeSubState();
-				FlxG.state.openSubState(new Substate_PresetSave());
+				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+				FlxTween.tween(blackBarThingie, { 'scale.x': 1500}, 0.5, { ease: FlxEase.expoIn});
+				new FlxTimer().start(0.6, function(tmr:FlxTimer)
+				{
+					FlxG.state.closeSubState();
+					FlxG.state.openSubState(new Substate_PresetSave());
+				});
 			case 'load':
 				closing = true;
 				Substate_PresetLoad.coming = 'Marathon';
-				FlxG.state.closeSubState();
-				FlxG.state.openSubState(new Substate_PresetLoad());
+				FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 0}, 0.5, { ease: FlxEase.expoIn});
+				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+				new FlxTimer().start(0.6, function(tmr:FlxTimer)
+				{
+					FlxG.state.closeSubState();
+					FlxG.state.openSubState(new Substate_PresetLoad());
+				});
 			case 'exit':
 				closing = true;
+				FlxTween.tween(FlxG.camera, { 'zoom': 0.6, 'alpha': 0}, 0.5, { ease: FlxEase.expoIn});
+				FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 0}, 0.5, { ease: FlxEase.expoIn});
 				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
-				MusicBeatState.switchState(new PlaySelectionState());
+				new FlxTimer().start(0.6, function(tmr:FlxTimer)
+				{
+					MusicBeatState.switchState(new PlaySelectionState());
+				});
 		}
 	}
 

@@ -171,7 +171,7 @@ class Marathon_Edit extends MusicBeatSubstate
     
                 var sprDifficulty:FlxSprite;
     
-                var diffTex = Paths.getSparrowAtlas('MicUp/difficulties');
+                var diffTex = Paths.getSparrowAtlas('difficulties');
                 sprDifficulty = new FlxSprite(0, 50);
                 sprDifficulty.frames = diffTex;
                 sprDifficulty.animation.addByPrefix('noob', 'NOOB');

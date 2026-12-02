@@ -18,6 +18,8 @@ class Survival_Substate extends MusicBeatSubstate
 	public static var curSelected:Int = 0;
 	public static var presets:Array<String>;
 
+	var blackBarThingie:FlxSprite = new FlxSprite().makeGraphic(1, FlxG.height, FlxColor.BLACK);
+
 	var menuItems:FlxTypedGroup<FlxSprite>;
 	var optionNames:Array<String>;
 	var selectable:Bool = false;
@@ -26,6 +28,11 @@ class Survival_Substate extends MusicBeatSubstate
 	public function new()
 	{
 		super();
+		add(blackBarThingie);
+        blackBarThingie.scrollFactor.set();
+        blackBarThingie.scale.x = 0;
+        FlxTween.tween(blackBarThingie, { 'scale.x': 300}, 0.5, { ease: FlxEase.expoOut});
+
 		if (!FileSystem.isDirectory('presets/survival'))
 			FileSystem.createDirectory('presets/survival');
 
@@ -63,6 +70,9 @@ class Survival_Substate extends MusicBeatSubstate
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
+
+		blackBarThingie.screenCenter();
+
 		if (!selectable || closing)
 			return;
 
@@ -80,8 +90,11 @@ class Survival_Substate extends MusicBeatSubstate
 		{
 			closing = true;
 			FlxG.sound.play(Paths.sound('cancelMenu'), 100);
-			FlxG.state.closeSubState();
-			MenuSurvival.substated = false;
+			new FlxTimer().start(0.6, function(tmr:FlxTimer)
+            {
+                FlxG.state.closeSubState();
+				MenuSurvival.substated = false;
+            });
 			return;
 		}
 		if (controls.ACCEPT)
@@ -124,6 +137,7 @@ class Survival_Substate extends MusicBeatSubstate
 						closing = true;
 						PlayState.campaignScore = 0;
 						FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+						FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 1500}, 0.5, { ease: FlxEase.expoIn});
 						FlxG.state.closeSubState();
 						FlxG.state.openSubState(new ChartType());
 						MenuSurvival.no = true;
@@ -133,33 +147,54 @@ class Survival_Substate extends MusicBeatSubstate
 				}
 			case 'edit':
 				closing = true;
+				FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 0}, 0.5, { ease: FlxEase.expoIn});
+				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
 				FlxG.state.closeSubState();
 				FlxG.state.openSubState(new Survival_Edit());
 			case 'clear':
 				PlayState.storyPlaylist = [];
 				PlayState.difficultyPlaylist = [];
 				PlayState.storyFolderPlaylist = [];
+				FlxG.camera.flash(0xFFFF0000, 0.4, null, true);
+				FlxG.sound.play(Paths.sound('confirmMenu'));
 				MenuSurvival.saveCurrent();
 				FlxG.state.closeSubState();
 				FlxG.state.openSubState(new Survival_Substate());
 			case 'save':
 				closing = true;
 				Substate_PresetSave.coming = 'Survival';
-				FlxG.state.closeSubState();
-				FlxG.state.openSubState(new Substate_PresetSave());
+				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+				FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 1500}, 0.5, { ease: FlxEase.expoIn});
+				new FlxTimer().start(0.6, function(tmr:FlxTimer){
+					FlxG.state.closeSubState();
+					FlxG.state.openSubState(new Substate_PresetSave());
+				});
 			case 'load':
 				closing = true;
 				Substate_PresetLoad.coming = 'Survival';
-				FlxG.state.closeSubState();
-				FlxG.state.openSubState(new Substate_PresetLoad());
+				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+				FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 1500}, 0.5, { ease: FlxEase.expoIn});
+				new FlxTimer().start(0.6, function(tmr:FlxTimer){
+					FlxG.state.closeSubState();
+					FlxG.state.openSubState(new Substate_PresetLoad());
+				});
 			case 'options':
 				closing = true;
-				FlxG.state.closeSubState();
-				FlxG.state.openSubState(new Survival_GameOptions());
+				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
+				FlxTween.tween(blackBarThingie, { 'scale.y': 0, 'scale.x': 0}, 0.5, { ease: FlxEase.expoIn});
+				new FlxTimer().start(0.6, function(tmr:FlxTimer){
+					FlxG.state.closeSubState();
+					FlxG.state.openSubState(new Survival_GameOptions());
+				});
 			case 'exit':
 				closing = true;
 				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
-				MusicBeatState.switchState(new PlaySelectionState());
+				FlxTween.tween(blackBarThingie, { 'scale.y': 1500, 'scale.x': 1500}, 0.5, { ease: FlxEase.expoIn});
+                FlxTween.tween(FlxG.camera, { 'zoom': 0.6, 'alpha': 0}, 0.5, { ease: FlxEase.expoIn});
+				new FlxTimer().start(0.6, function(tmr:FlxTimer)
+                {
+                    FlxG.switchState(new PlaySelection());
+                });
 		}
 	}
 
