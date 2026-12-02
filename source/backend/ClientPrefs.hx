@@ -59,6 +59,9 @@ import mobile.backend.PsychJNI;
 	public var middleScroll:Bool = false;
 	public var opponentStrums:Bool = true;
 	public var ghostTapping:Bool = true;
+	public var gsMiss:Bool = false;
+	public var hitsoundVolume:Float = 0;
+	public var hitsoundType:String = 'osu';
 	public var noReset:Bool = false;
 	public var badShitBreakCombo:Bool = false; // When true, Bad and Shit will break the combo
 	public var systemScoreMultiplier:String = 'Psych'; // 'Psych', 'Codename'
@@ -130,6 +133,11 @@ import mobile.backend.PsychJNI;
 	public var nfRatingStyle:Bool = false;
 	public var endCountdown:Bool = false; // Enables/disables the end countdown
 	public var endCountSecs:Int = 10; // End countdown seconds (10-30)
+	public var uiStyle:String = "Mic'd Up"; // Change the UI style
+	public var noteUnderlayOpacity:Float = 0; // Note underlay opacity (0-1)
+	public var noteUnderlayType:String = 'All-In-One'; // Note underlay type (All-In-One, By Note)
+	public var wavySustains:Bool = true; // Wiggly Note Things
+	public var iceEngineCam:Bool = true; // Moving Camera (like Ice Engine)
 
 	// Notes / modchart visuals
 	public var noteSkin:String = 'Default';

@@ -7,6 +7,10 @@ import flixel.graphics.FlxGraphic;
 import flixel.graphics.frames.FlxFrame;
 import flixel.group.FlxGroup;
 import flixel.input.gamepad.FlxGamepad;
+import flixel.sound.FlxSound;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
+import flixel.util.FlxGradient;
 import objects.VideoSprite;
 import openfl.utils.AssetType;
 import shaders.ColorSwap;
@@ -50,6 +54,10 @@ class TitleState extends MusicBeatState
 	public var blackScreen:FlxSprite;
 	public var credTextShit:Alphabet;
 	public var ngSpr:FlxSprite;
+	var gradientBar:FlxSprite;
+	var fnfSpr:FlxSprite;
+	var FNF_Logo:FlxSprite;
+	var FNF_EX:FlxSprite;
 
 	public var titleTextColors:Array<FlxColor> = [0xFF33FFFF, 0xFF3333CC];
 	public var titleTextAlphas:Array<Float> = [1, .64];
@@ -217,6 +225,7 @@ class TitleState extends MusicBeatState
 	var danceLeft:Bool = false;
 	var titleText:FlxSprite;
 	var swagShader:ColorSwap = null;
+	var titleMotionTimer:Float = 0;
 
 	function startIntro()
 	{
@@ -244,9 +253,10 @@ class TitleState extends MusicBeatState
 
 		logoBl.animation.addByPrefix('bump', 'logo bumpin', 24, false);
 		logoBl.animation.play('bump');
+		logoBl.scale.set(0.6, 0.6);
 		logoBl.updateHitbox();
 
-		gfDance = new FlxSprite(gfPosition.x, gfPosition.y);
+		gfDance = new FlxSprite(FlxG.width * 0.35, FlxG.height * 1.2);
 		gfDance.antialiasing = ClientPrefs.data.antialiasing;
 
 		if (ClientPrefs.data.shaders)
@@ -270,7 +280,7 @@ class TitleState extends MusicBeatState
 		}
 
 		var animFrames:Array<FlxFrame> = [];
-		titleText = new FlxSprite(enterPosition.x, enterPosition.y);
+		titleText = new FlxSprite(100, FlxG.height * 0.8);
 		titleText.frames = Paths.getSparrowAtlas('titleEnter');
 		@:privateAccess
 		{
@@ -317,11 +327,47 @@ class TitleState extends MusicBeatState
 		ngSpr.screenCenter(X);
 		ngSpr.antialiasing = ClientPrefs.data.antialiasing;
 
+		gradientBar = FlxGradient.createGradientFlxSprite(Math.round(FlxG.width), 512, [0x00ff0000, 0x553D0468, 0xAABF1943], 1, 90, true);
+		gradientBar.y = FlxG.height - gradientBar.height;
+		gradientBar.scale.y = 0;
+		gradientBar.updateHitbox();
+		if (swagShader != null)
+			gradientBar.shader = swagShader.shader;
+		FlxTween.tween(gradientBar, {'scale.y': 1.3}, 4, {ease: FlxEase.quadInOut});
+
+		fnfSpr = new FlxSprite(0, FlxG.height * 0.47).loadGraphic(Paths.image('logo'));
+		fnfSpr.visible = false;
+		fnfSpr.setGraphicSize(Std.int(fnfSpr.width * 0.8));
+		fnfSpr.updateHitbox();
+		fnfSpr.antialiasing = ClientPrefs.data.antialiasing;
+
+		FNF_Logo = new FlxSprite(0, 0).loadGraphic(Paths.image('FNF_Logo'));
+		FNF_EX = new FlxSprite(0, 0).loadGraphic(Paths.image('FNF_MU'));
+		FNF_EX.scale.set(0.6, 0.6);
+		FNF_Logo.scale.set(0.6, 0.6);
+		FNF_EX.updateHitbox();
+		FNF_Logo.updateHitbox();
+		FNF_EX.antialiasing = ClientPrefs.data.antialiasing;
+		FNF_Logo.antialiasing = ClientPrefs.data.antialiasing;
+		if (swagShader != null)
+		{
+			FNF_EX.shader = swagShader.shader;
+			FNF_Logo.shader = swagShader.shader;
+		}
+		FNF_EX.setPosition(-1500, 300);
+		FNF_Logo.setPosition(-1500, 300);
+
+		logoBl.visible = false;
+		titleText.visible = false;
 		add(gfDance);
+		add(credGroup);
+		add(gradientBar);
 		add(logoBl); // FNF Logo
 		add(titleText); // "Press Enter to Begin" text
-		add(credGroup);
 		add(ngSpr);
+		add(fnfSpr);
+		add(FNF_EX);
+		add(FNF_Logo);
 
 		if (initialized && !forceShowIntro)
 			skipIntro();
@@ -376,6 +422,11 @@ class TitleState extends MusicBeatState
 					{
 						var bg:FlxSprite = new FlxSprite().loadGraphic(Paths.image(titleJSON.backgroundSprite));
 						bg.antialiasing = ClientPrefs.data.antialiasing;
+						add(bg);
+					}
+					else
+					{
+						var bg:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
 						add(bg);
 					}
 				}
@@ -518,6 +569,16 @@ class TitleState extends MusicBeatState
 
 		if (!showingIntro)
 		{
+			titleMotionTimer += 1;
+			if (gradientBar != null)
+			{
+				gradientBar.scale.y += Math.sin(titleMotionTimer / 10) * 0.001 / (ClientPrefs.data.framerate / 60);
+				gradientBar.updateHitbox();
+				gradientBar.y = FlxG.height - gradientBar.height;
+			}
+			if (skippedIntro && logoBl != null)
+				logoBl.angle = Math.sin(titleMotionTimer / 270) * 5 / (ClientPrefs.data.framerate / 60);
+
 			if (FlxG.sound.music != null)
 				Conductor.songPosition = FlxG.sound.music.time;
 			// FlxG.watch.addQuick('amp', FlxG.sound.music.amplitude);
@@ -577,7 +638,8 @@ class TitleState extends MusicBeatState
 					transitioning = true;
 					// FlxG.sound.music.stop();
 
-					new FlxTimer().start(1, function(tmr:FlxTimer)
+					FlxTween.tween(FlxG.camera, {y: FlxG.height}, 1.6, {ease: FlxEase.expoIn, startDelay: 0.4});
+					new FlxTimer().start(1.7, function(tmr:FlxTimer)
 					{
 						MusicBeatState.switchState(MainMenuStateSelector.create());
 						closedState = true;
@@ -661,8 +723,9 @@ class TitleState extends MusicBeatState
 		for (i in 0...textArray.length)
 		{
 			var money:Alphabet = new Alphabet(0, 0, textArray[i], true);
-			money.screenCenter(X);
-			money.y += (i * 60) + 200 + offset;
+			money.x = -1500;
+			FlxTween.quadMotion(money, -300, -100 + offset, 30 + (i * 70), 150 + (i * 130) + offset, 100 + (i * 70), 80 + (i * 130) + offset, 0.4, true,
+				{ease: FlxEase.quadInOut});
 			if (credGroup != null && textGroup != null)
 			{
 				credGroup.add(money);
@@ -676,8 +739,9 @@ class TitleState extends MusicBeatState
 		if (textGroup != null && credGroup != null)
 		{
 			var coolText:Alphabet = new Alphabet(0, 0, text, true);
-			coolText.screenCenter(X);
-			coolText.y += (textGroup.length * 60) + 200 + offset;
+			coolText.x = -1500;
+			FlxTween.quadMotion(coolText, -300, -100 + offset, 10 + (textGroup.length * 40), 150 + (textGroup.length * 130) + offset,
+				30 + (textGroup.length * 40), 80 + (textGroup.length * 130) + offset, 0.4, true, {ease: FlxEase.quadInOut});
 			credGroup.add(coolText);
 			textGroup.add(coolText);
 		}
@@ -726,37 +790,38 @@ class TitleState extends MusicBeatState
 					// FlxG.sound.music.stop();
 					FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 					FlxG.sound.music.fadeIn(4, 0, 0.7);
-				case 2:
-					createCoolText([Language.getPhrase('states.title.intro.psych_engine_by', 'Psych Engine by'), 'Shadow Mario'], -90);
 				case 3:
-					createCoolText([Language.getPhrase('states.title.intro.psych_continued_by', 'Psych Continued by'), 'Autistic Lulu'], 80);
-				case 4:
-					createCoolText([Language.getPhrase('states.title.intro.plus_engine_by', 'Plus Engine by'), 'Lenin Asto'], 250);
+					createCoolText([Language.getPhrase('states.title.intro.plus_engine_by', 'Plus Engine by'), 'Lenin Asto'], -70);
 				case 5:
+					createCoolText([Language.getPhrase('states.title.intro.mic_engine_by', "Mic'd Engine by"), 'The One From 2005'], 250);
+				case 7:
 					deleteCoolText();
-				case 6:
-					createCoolText([
-						Language.getPhrase('states.title.intro.not_associated', 'Not associated'),
-						Language.getPhrase('states.title.intro.with', 'with')
-					], -40);
+					createCoolText(['A modification', 'for']);
 				case 8:
-					addMoreText(Language.getPhrase('states.title.intro.newgrounds', 'newgrounds'), -40);
-					ngSpr.visible = true;
+					fnfSpr.x = -1500;
+					fnfSpr.visible = true;
+					FlxTween.quadMotion(fnfSpr, -700, -700, 50 + (textGroup.length * 130), 150 + (textGroup.length * 50),
+						100 + (textGroup.length * 130), 80 + (textGroup.length * 50), 0.4, true, {ease: FlxEase.quadInOut});
 				case 9:
 					deleteCoolText();
-					ngSpr.visible = false;
+					fnfSpr.visible = false;
 				case 10:
 					createCoolText([curWacky[0]]);
+				case 11:
+					if (curWacky.length > 2)
+						addMoreText(curWacky[1]);
+					else
+						trace('nof');
 				case 12:
-					addMoreText(curWacky[1]);
+					if (curWacky.length > 2)
+						addMoreText(curWacky[2]);
+					else if (curWacky.length > 1)
+						addMoreText(curWacky[1]);
 				case 13:
 					deleteCoolText();
-				case 14:
-					addMoreText(Language.getPhrase('states.title.intro.friday', 'Friday'));
+					FlxTween.tween(FNF_Logo, {y: 120, x: 210}, 0.8, {ease: FlxEase.backOut});
 				case 15:
-					addMoreText(Language.getPhrase('states.title.intro.night', 'Night'));
-				case 16:
-					addMoreText(Language.getPhrase('states.title.intro.funkin', 'Funkin')); // credTextShit.text += '\nFunkin';
+					FlxTween.tween(FNF_EX, {y: 48, x: 403}, 0.8, {ease: FlxEase.backOut});
 
 				case 17:
 					skipIntro();
@@ -767,10 +832,38 @@ class TitleState extends MusicBeatState
 	var skippedIntro:Bool = false;
 	var increaseVolume:Bool = false;
 
+	function finishIntroVisuals(flashDuration:Float = 2):Void
+	{
+		remove(fnfSpr);
+		remove(FNF_Logo);
+		remove(FNF_EX);
+		remove(ngSpr);
+		remove(credGroup);
+		FlxG.camera.flash(FlxColor.WHITE, flashDuration);
+		logoBl.scale.set(0.45, 0.45);
+		logoBl.updateHitbox();
+		logoBl.screenCenter();
+		var logoX:Float = logoBl.x;
+		var logoY:Float = logoBl.y;
+		logoBl.scale.set(0.6, 0.6);
+		logoBl.updateHitbox();
+		FlxTween.tween(logoBl, {
+			'scale.x': 0.45,
+			'scale.y': 0.45,
+			x: logoX,
+			y: logoY
+		}, 1.3, {ease: FlxEase.expoInOut, startDelay: 1.3});
+		FlxTween.tween(gfDance, {y: 20}, 2.3, {ease: FlxEase.expoInOut, startDelay: 0.8});
+		titleText.visible = true;
+		logoBl.visible = true;
+	}
+
 	function skipIntro():Void
 	{
 		if (!skippedIntro)
 		{
+			remove(FNF_Logo);
+			remove(FNF_EX);
 			#if TITLE_SCREEN_EASTER_EGG
 			if (playJingle) // Ignore deez
 			{
@@ -793,9 +886,7 @@ class TitleState extends MusicBeatState
 						sound = FlxG.sound.play(Paths.sound('JinglePessy'));
 
 					default: // Go back to normal ugly ass boring GF
-						remove(ngSpr);
-						remove(credGroup);
-						FlxG.camera.flash(FlxColor.WHITE, 2);
+						finishIntroVisuals();
 						skippedIntro = true;
 
 						FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
@@ -808,17 +899,13 @@ class TitleState extends MusicBeatState
 				{
 					new FlxTimer().start(3.2, function(tmr:FlxTimer)
 					{
-						remove(ngSpr);
-						remove(credGroup);
-						FlxG.camera.flash(FlxColor.WHITE, 0.6);
+						finishIntroVisuals(0.6);
 						transitioning = false;
 					});
 				}
 				else
 				{
-					remove(ngSpr);
-					remove(credGroup);
-					FlxG.camera.flash(FlxColor.WHITE, 3);
+					finishIntroVisuals(3);
 					sound.onComplete = function()
 					{
 						FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
@@ -834,9 +921,7 @@ class TitleState extends MusicBeatState
 			else
 			#end // Default! Edit this one!!
 			{
-				remove(ngSpr);
-				remove(credGroup);
-				FlxG.camera.flash(FlxColor.WHITE, 4);
+				finishIntroVisuals(4);
 
 				var easteregg:String = FlxG.save.data.psychDevsEasterEgg;
 				if (easteregg == null)
@@ -872,4 +957,3 @@ class TitleState extends MusicBeatState
 		super.destroy();
 	}
 }
-

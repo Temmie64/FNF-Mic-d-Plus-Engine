@@ -27,7 +27,6 @@ class LegacySettingsSubState extends BaseOptionsMenu
 		    'stickerTransition', BOOL);
 		addOption(option);
 
-
         #if (cpp && windows)
 		var option:Option = new Option('Instant Window Close', 'If checked, closing the game exits instantly instead of fading the window out.',
 			'instantWindowClose', BOOL);
@@ -44,6 +43,10 @@ class LegacySettingsSubState extends BaseOptionsMenu
 
 		var option:Option = new Option('Options Menu Style', 'Choose the Psych or Kade style for the options menu.',
 			'optionsMenuStyle', STRING, ['Psych', 'Kade']);
+		addOption(option);
+
+		var option:Option = new Option('UI Style', 'Changes which UI style is shown during gameplay.', 'uiStyle',
+			STRING, ["Mic'd Up", 'Psych']);
 		addOption(option);
 
 		var option:Option = new Option('Script Deprecation Warnings',
