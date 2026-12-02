@@ -4587,9 +4587,9 @@ class PlayState extends MusicBeatState
 					storyFolderPlaylist.remove(storyFolderPlaylist[0]);
 
 				if (isMarathon)
-					MenuMarathon.saveCurrent();
+					mode.MenuMarathon.saveCurrent();
 				else
-					MenuSurvival.saveCurrent();
+					mode.MenuSurvival.saveCurrent();
 
 				if (storyPlaylist.length == 0)
 				{

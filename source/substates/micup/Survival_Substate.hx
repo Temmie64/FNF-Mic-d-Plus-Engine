@@ -9,7 +9,7 @@ import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.math.FlxMath;
 import flixel.util.FlxTimer;
-import states.MenuSurvival;
+import states.mode.MenuSurvival;
 import states.PlaySelectionState;
 import sys.FileSystem;
 
