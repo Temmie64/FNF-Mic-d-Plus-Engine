@@ -1,4 +1,4 @@
-package states;
+package states.mode;
 
 import flixel.util.FlxTimer;
 import flixel.util.FlxGradient;

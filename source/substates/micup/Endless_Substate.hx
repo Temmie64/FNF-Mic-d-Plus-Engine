@@ -15,7 +15,7 @@ import flixel.tweens.FlxTween;
 import haxe.Json;
 import sys.FileSystem;
 import sys.io.File;
-import states.MenuEndless;
+import states.mode.MenuEndless;
 
 using StringTools;
 

@@ -1,4 +1,4 @@
-package states;
+package states.mode;
 
 import backend.Highscore;
 import backend.Mods;

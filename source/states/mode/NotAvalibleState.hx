@@ -1,4 +1,4 @@
-package states;
+package states.mode;
 
 import lime.app.Application;
 import flixel.tweens.FlxTween;

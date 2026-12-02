@@ -1,4 +1,4 @@
-package states;
+package states.mode;
 
 import backend.Mods;
 import backend.WeekData;

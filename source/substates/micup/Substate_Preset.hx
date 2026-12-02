@@ -9,9 +9,9 @@ import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.math.FlxMath;
 import flixel.util.FlxColor;
-import states.MenuModifiers;
-import states.MenuMarathon;
-import states.MenuSurvival;
+import states.mode.MenuModifiers;
+import states.mode.MenuMarathon;
+import states.mode.MenuSurvival;
 
 using StringTools;
 
