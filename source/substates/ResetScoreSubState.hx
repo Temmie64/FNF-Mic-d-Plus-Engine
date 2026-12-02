@@ -86,15 +86,6 @@ class ResetScoreSubState extends MusicBeatSubstate
 
 	override function update(elapsed:Float)
 	{
-		var touchAccept:Bool = false;
-		touchHandler.update(true, true, getTouchChoiceAt, function(index:Int, x:Float, y:Float)
-		{
-			if ((index == 0) == onYes)
-				touchAccept = true;
-			else
-				setChoice(index == 0);
-		}, function(direction:Int) setChoice(!onYes));
-
 		bg.alpha += elapsed * 1.5;
 		if (bg.alpha > 0.6)
 			bg.alpha = 0.6;
@@ -120,7 +111,7 @@ class ResetScoreSubState extends MusicBeatSubstate
 			close();
 			controls.isInSubstate = false;
 		}
-		else if (controls.ACCEPT || touchAccept)
+		else if (controls.ACCEPT)
 		{
 			if (onYes)
 			{
@@ -189,3 +180,4 @@ class ResetScoreSubState extends MusicBeatSubstate
 		super.destroy();
 	}
 }
+

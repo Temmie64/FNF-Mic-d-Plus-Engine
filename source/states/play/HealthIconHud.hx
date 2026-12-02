@@ -15,6 +15,11 @@ class HealthIconHud
 				oldScale(elapsed, p2);
 				oldScale(elapsed, gf);
 
+			case 'Kade':
+				kadeScale(p1);
+				kadeScale(p2);
+				kadeScale(gf);
+
 			case 'NF':
 				lerpScale(elapsed, rate, p1, true);
 				lerpScale(elapsed, rate, p2, true);
@@ -80,20 +85,31 @@ class HealthIconHud
 			icon.setGraphicSize(Std.int(FlxMath.lerp(150, icon.width, CoolUtil.boundTo(1 - (elapsed * 30), 0, 1))));
 	}
 
+	static function kadeScale(icon:HealthIcon):Void
+	{
+		if (icon != null)
+			icon.setGraphicSize(Std.int(FlxMath.lerp(150, icon.width, 0.5)));
+	}
+
 	static function lerpScale(elapsed:Float, rate:Float, icon:HealthIcon, nf:Bool):Void
 	{
-		if (icon == null || !icon.visible)
+		// Mods such as Mario Madness replace a native icon with a Lua sprite that
+		// follows its transform. The native icon is intentionally invisible there,
+		// but it must still complete its scale decay or the proxy gets stuck at
+		// the first beat's scale and no longer bops.
+		if (icon == null)
 			return;
 
 		final t:Float = nf ? FlxMath.bound((1 - (elapsed * 9 * rate)) / 1.1, 0, 1) : Math.exp(-elapsed * 9 * rate);
-		final value:Float = FlxMath.lerp(1, icon.scale.x, t);
+		final base:Float = icon.isAnimated ? icon.baseScale : 1;
+		final value:Float = FlxMath.lerp(base, icon.scale.x, t);
 		icon.scale.set(value, value);
 	}
 
 	static inline final CODENAME_LERP:Float = 0.33;
 	static function codenameScale(elapsed:Float, rate:Float, icon:HealthIcon):Void
 	{
-		if (icon == null || !icon.visible) return;
+		if (icon == null) return;
 
 		final base:Float = icon.baseScale > 0 ? icon.baseScale : 1.0;
 		final t:Float = 1.0 - Math.pow(1.0 - CODENAME_LERP, elapsed * 60.0 * rate);

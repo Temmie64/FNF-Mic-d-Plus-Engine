@@ -89,7 +89,12 @@
   },
   "discord_rich_presence": {
     "name": "Discord Rich Presence",
-    "description": "Uncheck this to prevent accidental leaks, it will hide the Application from your \"Playing\" box on Discord"
+    "description": "Select full activity, game only, or disable Discord presence.",
+    "values": {
+      "normal": "Normal",
+      "game_only": "Game only",
+      "disabled": "Disabled"
+    }
   },
   "downscroll": {
     "name": "Downscroll",
@@ -197,6 +202,10 @@
     "name": "Hey Intro",
     "description": "If checked, BF and GF automatically do the Hey! animation when the countdown says Go!"
   },
+  "judgement_counter": {
+    "name": "Judgement Counter",
+    "description": "Shows a counter for each judgement and misses during gameplay."
+  },
   "hide_hud": {
     "name": "Hide HUD",
     "description": "If checked, hides most HUD elements."
@@ -231,8 +240,8 @@
     }
   },
   "infinity_display": {
-    "name": "Infinity Display",
-    "description": "If checked, extends the viewport vertically for taller screens while keeping the classic 16:9 gameplay area."
+    "name": "Expanded Fullscreen View",
+    "description": "Fills the complete screen using the traditional fullscreen behavior. Wide displays may stretch the image slightly, but mods keep their standard coordinates."
   },
   "instant_window_close": {
     "name": "Instant Window Close",
@@ -258,9 +267,9 @@
     "name": "Launcher Auto-start",
     "description": "If checked, the Android launcher automatically starts the engine after 3 seconds."
   },
-  "lighter_hit_path": {
-    "name": "Lighter Hit Path",
-    "description": "If unchecked, the full visual path will run instead of light visual path.\nUnchecked this may cause LAG performance."
+  "performance_hit_effects": {
+    "name": "Performance Hit Effects",
+    "description": "Uses pooled hit effects for smoother gameplay on mobile. NF Rating Style and Combo Stacking are unavailable while it is enabled."
   },
   "low_quality": {
     "name": "Low Quality",
@@ -489,5 +498,13 @@
   "z_axis_scale": {
     "name": "Z-Axis Scale",
     "description": "Scales the Z-axis values to control perceived depth.\nHigher values increase depth, lower values flatten it."
+  },
+  "difficulty_source": {
+    "name": "Difficulty Source",
+    "description": "Choose the week JSON or the charts in the song folder.",
+    "values": {
+      "charts": "Chart files",
+      "week_json": "Week JSON"
+    }
   }
 }

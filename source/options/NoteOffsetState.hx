@@ -18,6 +18,7 @@ class NoteOffsetState extends MusicBeatState
 
 	var coolText:FlxText;
 	var rating:FlxSprite;
+	var comboSpr:FlxSprite;
 	var comboNums:FlxSpriteGroup;
 	var hitMsText:FlxText;
 	var dumbTexts:FlxTypedGroup<FlxText>;
@@ -85,6 +86,12 @@ class NoteOffsetState extends MusicBeatState
 		rating.updateHitbox();
 
 		add(rating);
+		comboSpr = new FlxSprite().loadGraphic(Paths.image('combo'));
+		comboSpr.cameras = [camHUD];
+		comboSpr.antialiasing = ClientPrefs.data.antialiasing;
+		comboSpr.setGraphicSize(Std.int(comboSpr.width * 0.7));
+		comboSpr.updateHitbox();
+		add(comboSpr);
 
 		comboNums = new FlxSpriteGroup();
 		comboNums.cameras = [camHUD];
@@ -213,14 +220,13 @@ class NoteOffsetState extends MusicBeatState
 
 		if (controls.controllerMode != _lastControllerMode)
 		{
-			// trace('changed controller mode');
 			FlxG.mouse.visible = !controls.controllerMode;
 			controllerPointer.visible = controls.controllerMode;
 
 			// changed to controller mid state
 			if (controls.controllerMode)
 			{
-				var mousePos = FlxG.mouse.getScreenPosition(camHUD);
+				var mousePos = backend.PointerCompat.legacyScreenPosition(FlxG.mouse, camHUD);
 				controllerPointer.x = mousePos.x;
 				controllerPointer.y = mousePos.y;
 			}
@@ -350,7 +356,7 @@ class NoteOffsetState extends MusicBeatState
 			{
 				holdingObjectType = null;
 				if (!controls.controllerMode)
-					FlxG.mouse.getScreenPosition(camHUD, startMousePos);
+					backend.PointerCompat.legacyScreenPosition(FlxG.mouse, camHUD, startMousePos);
 				else
 					controllerPointer.getScreenPosition(startMousePos, camHUD);
 
@@ -385,7 +391,6 @@ class NoteOffsetState extends MusicBeatState
 					holdingObjectType = 1;
 					startComboOffset.x = ClientPrefs.data.comboOffset[2];
 					startComboOffset.y = ClientPrefs.data.comboOffset[3];
-					// trace('yo bro');
 				}
 				// Check rating (mode 1)
 				else if (currentMode == 1
@@ -397,7 +402,6 @@ class NoteOffsetState extends MusicBeatState
 					holdingObjectType = 0;
 					startComboOffset.x = ClientPrefs.data.comboOffset[0];
 					startComboOffset.y = ClientPrefs.data.comboOffset[1];
-					// trace('heya');
 				}
 			}
 			if (FlxG.mouse.justReleased || gamepadReleased)
@@ -405,7 +409,6 @@ class NoteOffsetState extends MusicBeatState
 				if (holdingObjectType == 3)
 					ClientPrefs.saveSettings();
 				holdingObjectType = null;
-				// trace('dead');
 			}
 
 			if (holdingObjectType != null)
@@ -414,7 +417,7 @@ class NoteOffsetState extends MusicBeatState
 				{
 					var mousePos:FlxPoint = null;
 					if (!controls.controllerMode)
-						mousePos = FlxG.mouse.getScreenPosition(camHUD);
+						mousePos = backend.PointerCompat.legacyScreenPosition(FlxG.mouse, camHUD);
 					else
 						mousePos = controllerPointer.getScreenPosition(camHUD);
 
@@ -522,7 +525,7 @@ class NoteOffsetState extends MusicBeatState
 				beatTween.cancel();
 
 			persistentUpdate = false;
-			MusicBeatState.switchState(backend.ScriptableState.tryCreate('OptionsState', new options.OptionsState()));
+			MusicBeatState.switchState(OptionsState.createSelected());
 			if (OptionsState.onPlayState)
 			{
 				if (ClientPrefs.data.pauseMusic != 'None')
@@ -595,6 +598,9 @@ class NoteOffsetState extends MusicBeatState
 		comboNums.screenCenter();
 		comboNums.x = coolText.x - 90 + ClientPrefs.data.comboOffset[2];
 		comboNums.y += 80 - ClientPrefs.data.comboOffset[3];
+		comboSpr.screenCenter();
+		comboSpr.x = comboNums.x + 43 * Math.max(0, comboNums.length - 1) + 50;
+		comboSpr.y = comboNums.y - 20;
 		repositionHitMs();
 		reloadTexts();
 	}
@@ -681,6 +687,7 @@ class NoteOffsetState extends MusicBeatState
 
 		// Combo Offset mode (1)
 		rating.visible = (currentMode == 1);
+		comboSpr.visible = (currentMode == 1);
 		comboNums.visible = (currentMode == 1);
 		hitMsText.visible = (currentMode == 3);
 		dumbTexts.visible = (currentMode == 1);
@@ -717,12 +724,12 @@ class NoteOffsetState extends MusicBeatState
 				str = offsetPhrase('modes.combo', 'combo_offset', 'Combo Offset');
 				addTouchPad('NONE', 'A_B_C');
 				addTouchPadCamera();
-				reloadTexts(); // Actualizar textos para combo
+				reloadTexts();
 			case 2: // KeyViewer Offset
 				str = offsetPhrase('modes.keyviewer', 'keyviewer_offset', 'KeyViewer Offset');
 				addTouchPad('NONE', 'A_B_C');
 				addTouchPadCamera();
-				reloadTexts(); // Actualizar textos para keyviewer
+				reloadTexts();
 			case 3:
 				str = offsetPhrase('modes.hit_ms', 'hit_ms_offset', 'Hit MS Offset');
 				addTouchPad('NONE', 'A_B_C');
@@ -743,7 +750,7 @@ class NoteOffsetState extends MusicBeatState
 	function repositionKeyViewer()
 	{
 		keyViewer.centerOnScreen();
-		reloadTexts(); // Actualizar los textos con las nuevas posiciones
+		reloadTexts();
 		ClientPrefs.saveSettings();
 	}
 

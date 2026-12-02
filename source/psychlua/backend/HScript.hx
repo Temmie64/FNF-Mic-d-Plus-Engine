@@ -21,6 +21,7 @@ import crowplexus.hscript.Tools;
 import crowplexus.iris.utils.UsingEntry;
 import haxe.ValueException;
 import openfl.utils.Assets as OpenFlAssets;
+import scripting.IrisScriptClassImport;
 
 typedef HScriptInfos =
 {
@@ -47,7 +48,10 @@ class HScript extends Iris
 	// Old Psych Lua mods commonly use this inside runHaxeCode.  Iris evaluates
 	// the expression more strictly than the old SScript bridge did, so a missing
 	// Lua tag reaches ShaderFilter as null. Keep the repair in memory only.
-	static final LEGACY_LUA_OBJECT_SHADER:EReg = ~/game\.getLuaObject\(\s*["']([^"']+)["']\s*\)\s*\.shader/g;
+	// Only repair reads.  A runtime shader creation writes to this exact field;
+	// replacing that left-hand side with getLuaObjectShader(...) makes it an
+	// invalid HScript assignment and stops legacy createShader.lua scripts.
+	static final LEGACY_LUA_OBJECT_SHADER:EReg = ~/game\.getLuaObject\(\s*["']([^"']+)["']\s*\)\s*\.shader(?!\s*=)/g;
 
 	static function repairLegacyLuaShaderAccess(code:String):String
 	{
@@ -88,7 +92,7 @@ class HScript extends Iris
 				var pos:HScriptInfos = cast {fileName: parent.scriptName, isLua: true};
 				if (parent.lastCalledFunction != '')
 					pos.funcName = parent.lastCalledFunction;
-				Iris.error(Printer.errorToString(e, false), pos);
+				Iris.error(ScriptErrorTranslator.hscript(Printer.errorToString(e, false)), pos);
 				parent.hscript = null;
 			}
 		}
@@ -108,7 +112,7 @@ class HScript extends Iris
 				pos.isLua = true;
 				if (parent.lastCalledFunction != '')
 					pos.funcName = parent.lastCalledFunction;
-				Iris.error(Printer.errorToString(e, false), pos);
+				Iris.error(ScriptErrorTranslator.hscript(Printer.errorToString(e, false)), pos);
 				hs.returnValue = null;
 			}
 		}
@@ -252,6 +256,7 @@ class HScript extends Iris
 			this.modFolder = parent.modFolder;
 		}
 		#end
+		customInterp.scriptMod = this.modFolder;
 		preset();
 		this.varsToBring = varsToBring;
 		if (!manualRun)
@@ -267,7 +272,7 @@ class HScript extends Iris
 				// Show error in debug text
 				if (PlayState.instance != null)
 				{
-					var errorMsg = Printer.errorToString(e, false);
+					var errorMsg = ScriptErrorTranslator.hscript(Printer.errorToString(e, false));
 					PlayState.instance.addTextToDebug(errorMsg, FlxColor.RED);
 				}
 				// Re-throw the exception so PlayState can handle it correctly
@@ -333,6 +338,9 @@ class HScript extends Iris
 		// Keep these first so old Psych scripts see the expected globals before
 		// Plus Engine layers add aliases or extended wrappers below.
 		set('Type', Type);
+		// Legacy HUD scripts use Main.fpsVar. This facade intentionally exposes
+		// only visibility/currentFPS, not the real Main/native debug surface.
+		set('Main', LegacyMain);
 		#if sys
 		set('File', File);
 		set('FileSystem', FileSystem);
@@ -378,7 +386,7 @@ class HScript extends Iris
 		set('Reflect', Reflect);
 		set('Lambda', Lambda);
 		set('Json', haxe.Json);
-		set('TJSON', tjson.TJSON);
+		set('TJSON', deprecations.tjson.LegacyTJSON);
 		set('Array', Array);
 		set('EReg', EReg);
 		set('IntMap', haxe.ds.IntMap);
@@ -404,8 +412,9 @@ class HScript extends Iris
 		set('Capabilities', openfl.system.Capabilities);
 		set('RatioScaleMode', flixel.system.scaleModes.RatioScaleMode);
 		set('Lib', openfl.Lib);
-		#if windows
+		#if desktop
 		set('WindowTweens', psychlua.backend.WindowTweens);
+		set('WindowManager', backend.window.WindowManager);
 		#end
 		set('TouchUtil', mobile.backend.TouchUtil);
 		set('MobileControlSelectSubState', mobile.substates.MobileControlSelectSubState);
@@ -465,9 +474,10 @@ class HScript extends Iris
 		set('PlayState', PlayState);
 		set('TitleState', states.TitleState);
 		set('MainMenuState', states.MainMenuState);
+		set('MainMenuStatePlus', states.plus.MainMenuStatePlus);
 		set('GameOverSubstate', substates.GameOverSubstate);
 		set('FreeplayState', states.FreeplayState);
-		set('FreeplayState_Psych', states.FreeplayState_Psych);
+		set('FreeplayStatePlus', states.plus.FreeplayStatePlus);
 		set('StoryMenuState', states.StoryMenuState);
 		set('LoadingState', states.LoadingState);
 		set('CreditsState', states.CreditsState);
@@ -581,6 +591,7 @@ class HScript extends Iris
 		#end
 		#if (hxvlc)
 		// hxvlc - Current video library (v3)
+		set('PsychVideoSprite', objects.PsychVideoSprite);
 		set('VideoSprite', objects.VideoSprite);
 		set('FlxVideoSprite', hxvlc.flixel.FlxVideoSprite);
 		set('FlxVideo', hxvlc.flixel.FlxVideo);
@@ -682,7 +693,7 @@ class HScript extends Iris
 			{
 				if (this.modFolder == null)
 				{
-					Iris.error('getModSetting: Argument #2 is null and script is not inside a packed Mod folder!', this.interp.posInfos());
+					Iris.error(Language.getPhrase('errors.scripting.mod_settings.missing_mod_folder', 'getModSetting: Argument #2 is null and script is not inside a packed Mod folder!'), this.interp.posInfos());
 					return null;
 				}
 				modName = this.modFolder;
@@ -815,7 +826,7 @@ class HScript extends Iris
 			if (funk != null)
 				funk.addLocalCallback(name, func);
 			else
-				Iris.error('createCallback ($name): 3rd argument is null', this.interp.posInfos());
+				Iris.error(Language.getPhrase('errors.scripting.hscript.callback_missing_argument', 'createCallback ({1}): 3rd argument is null', [name]), this.interp.posInfos());
 		});
 
 		// TouchPad support for mobile
@@ -887,7 +898,7 @@ class HScript extends Iris
 			}
 			catch (e:IrisError)
 			{
-				Iris.error(Printer.errorToString(e, false), this.interp.posInfos());
+				Iris.error(ScriptErrorTranslator.hscript(Printer.errorToString(e, false)), this.interp.posInfos());
 			}
 		});
 
@@ -999,7 +1010,7 @@ class HScript extends Iris
 				var pos:HScriptInfos = cast {fileName: funk.scriptName, showLine: false};
 				if (funk.lastCalledFunction != '')
 					pos.funcName = funk.lastCalledFunction;
-				Iris.error("runHaxeFunction: HScript has not been initialized yet! Use \"runHaxeCode\" to initialize it", pos);
+				Iris.error(Language.getPhrase('errors.scripting.hscript.not_initialized', 'runHaxeFunction: HScript has not been initialized yet! Use "runHaxeCode" to initialize it'), pos);
 			}
 			return null;
 		});
@@ -1036,7 +1047,7 @@ class HScript extends Iris
 			}
 			catch (e:IrisError)
 			{
-				Iris.error(Printer.errorToString(e, false), pos);
+				Iris.error(ScriptErrorTranslator.hscript(Printer.errorToString(e, false)), pos);
 			}
 			FunkinLua.lastCalledScript = funk;
 			if (FunkinLua.getBool('luaDebugMode') && FunkinLua.getBool('luaDeprecatedWarnings'))
@@ -1084,7 +1095,7 @@ class HScript extends Iris
 		if (known == null && !exists(funcToRun))
 		{
 			hookCache.set(funcToRun, false);
-			Iris.error('No function named: $funcToRun', this.interp.posInfos());
+			Iris.error(Language.getPhrase('errors.scripting.hscript.missing_function', 'No function named: {1}', [funcToRun]), this.interp.posInfos());
 			return null;
 		}
 		if (known == null)
@@ -1108,7 +1119,7 @@ class HScript extends Iris
 					pos.funcName = parentLua.lastCalledFunction;
 			}
 			#end
-			Iris.error(Printer.errorToString(e, false), pos);
+			Iris.error(ScriptErrorTranslator.hscript(Printer.errorToString(e, false)), pos);
 		}
 		catch (e:ValueException)
 		{
@@ -1122,7 +1133,7 @@ class HScript extends Iris
 					pos.funcName = parentLua.lastCalledFunction;
 			}
 			#end
-			Iris.error('$e', pos);
+			Iris.error(ScriptErrorTranslator.hscript('$e'), pos);
 		}
 		return null;
 	}
@@ -1368,9 +1379,10 @@ class CustomFlxG
 	}
 
 	// Main FlxG method delegation
-	public static function switchState(nextState:flixel.FlxState):Void
+	public static function switchState(nextState:Dynamic):Void
 	{
-		FlxG.switchState(nextState);
+		deprecations.HaxeLibDeprecations.warnLegacyStateCall('FlxG.switchState', nextState);
+		FlxG.switchState(cast nextState);
 	}
 
 	public static function resetState():Void
@@ -1393,7 +1405,6 @@ class CustomFlxG
 
 class CustomFlxMath
 {
-	// Funciones matemáticas más usadas
 	public static inline function lerp(a:Float, b:Float, ratio:Float):Float
 		return flixel.math.FlxMath.lerp(a, b, ratio);
 
@@ -1439,8 +1450,17 @@ class CustomFlxMath
 	public static inline function inBounds(value:Float, min:Float, max:Float):Bool
 		return flixel.math.FlxMath.inBounds(value, min, max);
 
-	public static inline function fastSin(angle:Float):Float
-		return flixel.math.FlxMath.fastSin(angle);
+	public static function fastSin(angle:Float):Float
+	{
+		deprecations.HaxeLibDeprecations.warnMessage('flixel.math.FlxMath.fastSin', 'fastSin is deprecated, use Math.sin, instead');
+		return modchart.backend.util.ModchartUtil.sin(angle);
+	}
+
+	public static function fastCos(angle:Float):Float
+	{
+		deprecations.HaxeLibDeprecations.warnMessage('flixel.math.FlxMath.fastCos', 'fastCos is deprecated, use Math.cos, instead');
+		return modchart.backend.util.ModchartUtil.cos(angle);
+	}
 }
 
 class CustomFlxColor
@@ -1748,6 +1768,8 @@ class CustomInterp extends crowplexus.hscript.Interp
 {
 	public var parentInstance(default, set):Dynamic = [];
 	public var scriptName:String = "Unknown";
+	/** Mod that owns this Iris script, used for scripts/classes imports. */
+	public var scriptMod:String;
 
 	private var _instanceFields:Array<String>;
 
@@ -1785,6 +1807,24 @@ class CustomInterp extends crowplexus.hscript.Interp
 			return null;
 		}
 
+		if (funcToRun == 'destroy' && args.length == 0 && Std.isOfType(o, flixel.tweens.FlxTween))
+		{
+			var tween:flixel.tweens.FlxTween = cast o;
+			if (tween.manager != null)
+				tween.cancelChain();
+			else
+				tween.destroy();
+			return null;
+		}
+
+		if (funcToRun == 'switchState' && args != null && args.length > 0
+			&& (o == flixel.FlxG || o == backend.MusicBeatState || o == backend.BaseMusicBeatState))
+			deprecations.HaxeLibDeprecations.warnLegacyStateCall(o == flixel.FlxG ? 'FlxG.switchState' : 'MusicBeatState.switchState', IrisScriptClassImport.unwrapArgs(args)[0], scriptName);
+
+		var f = get(o, funcToRun);
+		if (f != null && Reflect.isFunction(f))
+			return IrisScriptClassImport.wrap(Reflect.callMethod(o, f, IrisScriptClassImport.unwrapArgs(args)));
+
 		for (_using in usings)
 		{
 			var v = _using.call(o, funcToRun, args);
@@ -1792,19 +1832,18 @@ class CustomInterp extends crowplexus.hscript.Interp
 				return v;
 		}
 
-		var f = get(o, funcToRun);
-
 		if (f == null)
 		{
-			Iris.error('Tried to call null function $funcToRun', posInfos());
+			Iris.error(Language.getPhrase('errors.scripting.hscript.null_function', 'Tried to call null function {1}', [funcToRun]), posInfos());
 			return null;
 		}
 
-		return Reflect.callMethod(o, f, args);
+		return IrisScriptClassImport.wrap(Reflect.callMethod(o, f, IrisScriptClassImport.unwrapArgs(args)));
 	}
 
 	override public function getOrImportClass(name:String):Dynamic
 	{
+		if (name == 'tjson.TJSON') return deprecations.tjson.LegacyTJSON;
 		var native:Dynamic = super.getOrImportClass(name);
 		if (native != null)
 			return native;
@@ -1820,6 +1859,18 @@ class CustomInterp extends crowplexus.hscript.Interp
 			return imports.get(shortName);
 		if (customClasses.exists(shortName))
 			return customClasses.get(shortName);
+
+		// Song, event, note type, character, stage and global Iris scripts may
+		// import a class from scripts/classes. The adapter delegates construction
+		// to the hxscript world that owns that mod class.
+		var scripted = IrisScriptClassImport.resolve(resolvedName, scriptMod);
+		if (scripted != null)
+		{
+			customClasses.set(resolvedName, scripted);
+			customClasses.set(name, scripted);
+			customClasses.set(shortName, scripted);
+			return scripted;
+		}
 
 		return null;
 	}
@@ -1901,10 +1952,14 @@ class CustomInterp extends crowplexus.hscript.Interp
 
 	override function get(o:Dynamic, field:String):Dynamic
 	{
-		// Si el objeto es null, mostrar warning en lugar de crashear
+		if (field == 'setFilters')
+		{
+			var legacyMethod = deprecations.LegacyCamera.resolveMember(o, field, scriptName);
+			if (legacyMethod != null) return legacyMethod;
+		}
+		deprecations.HaxeLibDeprecations.checkMember(o, field, scriptName);
 		if (o == null)
 		{
-			// Fallback: buscar en variables globales como última opción
 			if (MusicBeatState.getVariables().exists(field))
 			{
 				return MusicBeatState.getVariables().get(field);
@@ -1951,24 +2006,19 @@ class CustomInterp extends crowplexus.hscript.Interp
 		if ((o is psychlua.backend.ScriptedClass.IScriptCustomBehaviour))
 			return cast(o, psychlua.backend.ScriptedClass.IScriptCustomBehaviour).hget(field);
 
-		// Verificar si es un Map primero (compatible con SScript)
-		// Importante: Acceder a métodos del Map como 'exists', 'get', 'set', etc.
 		if (Std.isOfType(o, haxe.Constraints.IMap))
 		{
-			// Si se busca un método del Map, devolverlo usando Reflect.field directamente
 			if (field == "exists" || field == "get" || field == "set" || field == "remove" || field == "keys" || field == "iterator" || field == "toString"
 				|| field == "clear" || field == "copy")
 			{
-				// IMPORTANTE: Usar Reflect.field para métodos de Maps
 				var method = Reflect.field(o, field);
 				if (method != null)
 					return method;
 			}
-			// Si no es un método, tratar como acceso a key del Map
 			var map:haxe.Constraints.IMap<String, Dynamic> = cast o;
 			if (map.exists(field))
 				return map.get(field);
-			return null; // Maps devuelven null si no existe la key
+			return null;
 		}
 
 		// Try getProperty first so overridden getters (e.g. FlxSpriteGroup.get_width) are invoked,
@@ -1992,7 +2042,6 @@ class CustomInterp extends crowplexus.hscript.Interp
 		{
 		}
 
-		// Verificar si el objeto tiene el field declarado (incluyendo privados)
 		if (Reflect.hasField(o, field))
 		{
 			try
@@ -2012,14 +2061,12 @@ class CustomInterp extends crowplexus.hscript.Interp
 			}
 		}
 
-		// Verificar si es una propiedad o método de la clase
 		var classType = Type.getClass(o);
 		if (classType != null)
 		{
 			var instanceFields = Type.getInstanceFields(classType);
 			if (instanceFields != null && instanceFields.contains(field))
 			{
-				// El field/método existe en la clase
 				try
 				{
 					// Try getProperty first to properly invoke overridden getters
@@ -2032,19 +2079,17 @@ class CustomInterp extends crowplexus.hscript.Interp
 				}
 				catch (e:Dynamic)
 				{
-					// Si falla, buscar en variables globales como fallback
 					if (MusicBeatState.getVariables().exists(field))
 						return MusicBeatState.getVariables().get(field);
 
 					if (MusicBeatState.getVideoHandlers().exists(field))
 						return MusicBeatState.getVideoHandlers().get(field);
 
-					return null; // Devolver null en lugar de error para compatibilidad
+					return null;
 				}
 			}
 		}
 
-		// Si llegamos aquí, el field no existe en la clase
 		// Compatibilidad: buscar en variables globales antes de dar error
 		if (MusicBeatState.getVariables().exists(field))
 		{
@@ -2056,7 +2101,6 @@ class CustomInterp extends crowplexus.hscript.Interp
 			return MusicBeatState.getVideoHandlers().get(field);
 		}
 
-		// Para compatibilidad con objetos dinámicos/anónimos, intentar getProperty
 		try
 		{
 			var value = Reflect.getProperty(o, field);
@@ -2067,7 +2111,6 @@ class CustomInterp extends crowplexus.hscript.Interp
 		{
 		}
 
-		// Último intento: acceso a fields privados/dinámicos con Reflect.field
 		try
 		{
 			var value = Reflect.field(o, field);
@@ -2078,12 +2121,12 @@ class CustomInterp extends crowplexus.hscript.Interp
 		{
 		}
 
-		// Si todo falla, devolver null para compatibilidad (no lanzar error)
 		return null;
 	}
 
 	override function set(o:Dynamic, field:String, value:Dynamic):Dynamic
 	{
+		deprecations.HaxeLibDeprecations.checkMember(o, field, scriptName);
 		#if mobile
 		// Check if trying to modify receptors when aligned mode is enabled
 		if (ClientPrefs.data.mobileReceptorAlign && o != null)
@@ -2102,7 +2145,6 @@ class CustomInterp extends crowplexus.hscript.Interp
 		}
 		#end
 
-		// Si el objeto es null, mostrar warning y guardar en variables globales
 		if (o == null)
 		{
 			// Silently save to global variables to avoid spam
@@ -2124,7 +2166,6 @@ class CustomInterp extends crowplexus.hscript.Interp
 		if ((o is psychlua.backend.ScriptedClass.IScriptCustomBehaviour))
 			return cast(o, psychlua.backend.ScriptedClass.IScriptCustomBehaviour).hset(field, value);
 
-		// Verificar si es un Map primero (compatible con SScript)
 		if (Std.isOfType(o, haxe.Constraints.IMap))
 		{
 			var map:haxe.Constraints.IMap<String, Dynamic> = cast o;
@@ -2132,20 +2173,18 @@ class CustomInterp extends crowplexus.hscript.Interp
 			return value;
 		}
 
-		// Verificar si el field ya existe como field directo
 		if (Reflect.hasField(o, field))
 		{
 			try
 			{
-				Reflect.setField(o, field, value);
+				Reflect.setProperty(o, field, value);
 				return value;
 			}
 			catch (e:Dynamic)
 			{
-				// Si falla setField, intentar setProperty
 				try
 				{
-					Reflect.setProperty(o, field, value);
+					Reflect.setField(o, field, value);
 					return value;
 				}
 				catch (e2:Dynamic)
@@ -2154,14 +2193,12 @@ class CustomInterp extends crowplexus.hscript.Interp
 			}
 		}
 
-		// Verificar si es una propiedad (setter) de la clase
 		var classType = Type.getClass(o);
 		if (classType != null)
 		{
 			var instanceFields = Type.getInstanceFields(classType);
 			if (instanceFields != null && instanceFields.contains(field))
 			{
-				// El field existe en la clase, usar setProperty para manejar setters
 				try
 				{
 					Reflect.setProperty(o, field, value);
@@ -2177,7 +2214,6 @@ class CustomInterp extends crowplexus.hscript.Interp
 					}
 					catch (e2:Dynamic)
 					{
-						// Guardar en variables globales como fallback
 						var className = try Type.getClassName(Type.getClass(value)) catch (e:Dynamic) null;
 						if (className == "objects.VideoHandler" || className == "objects.MP4Handler")
 						{
@@ -2193,8 +2229,6 @@ class CustomInterp extends crowplexus.hscript.Interp
 			}
 		}
 
-		// Si llegamos aquí, el field no existe en la clase
-		// Para objetos dinámicos/anónimos, intentar setProperty
 		try
 		{
 			Reflect.setProperty(o, field, value);
@@ -2213,7 +2247,6 @@ class CustomInterp extends crowplexus.hscript.Interp
 			}
 		}
 
-		// Si todo falla, guardar en variables globales como fallback
 		var className = try Type.getClassName(Type.getClass(value)) catch (e:Dynamic) null;
 		if (className == "objects.VideoHandler" || className == "objects.MP4Handler")
 		{

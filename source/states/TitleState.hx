@@ -15,7 +15,7 @@ import objects.VideoSprite;
 import openfl.utils.AssetType;
 import shaders.ColorSwap;
 import states.StoryMenuState;
-import states.MainMenuState;
+import states.MainMenuStateSelector;
 #if mobile
 import mobile.backend.TouchUtil;
 #end
@@ -47,7 +47,7 @@ class TitleState extends MusicBeatState
 	public static var introVideoPlayed:Bool = false;
 	static var loadedModContext:String = null;
 
-	public var forceShowIntro:Bool = false; // Si debe forzar mostrar la intro
+	public var forceShowIntro:Bool = false;
 
 	public var credGroup:FlxGroup = new FlxGroup();
 	public var textGroup:FlxGroup = new FlxGroup();
@@ -211,7 +211,10 @@ class TitleState extends MusicBeatState
 		introVideo = null;
 		if (video != null)
 		{
-			remove(video, true);
+			// VideoSprite owns the media teardown after it calls this callback.
+			// Destroying it here races the skip/end callback and can leave hxvlc
+			// trying to build a frame from an already disposed bitmap.
+			remove(video, false);
 		}
 		startIntro();
 	}
@@ -228,13 +231,11 @@ class TitleState extends MusicBeatState
 	{
 		persistentUpdate = true;
 
-		// Reproducir música si no está inicializado o si no hay música
 		if (!initialized && FlxG.sound.music == null)
 		{
 			FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 			FlxG.sound.music.fadeIn(4, 0, 0.7);
 		}
-		// Si viene del substate y la música existe pero no está sonando, reiniciarla
 		else if (!initialized && FlxG.sound.music != null)
 		{
 			FlxG.sound.music.stop();
@@ -309,7 +310,17 @@ class TitleState extends MusicBeatState
 		credTextShit.screenCenter();
 		credTextShit.visible = false;
 
-		ngSpr = new FlxSprite(0, FlxG.height * 0.52).loadGraphic(Paths.image('newgrounds_logo'));
+		var newgroundsLogo:FlxGraphic = Paths.image('newgrounds_logo');
+		ngSpr = new FlxSprite(0, FlxG.height * 0.52);
+		if (newgroundsLogo != null)
+			ngSpr.loadGraphic(newgroundsLogo);
+		else
+		{
+			// A disabled mod can leave a stale asset cache during the restart.
+			// The intro must remain runnable even if the optional logo was evicted.
+			trace('[WARN] Missing newgrounds_logo; continuing title intro without it.');
+			ngSpr.makeGraphic(1, 1, FlxColor.TRANSPARENT);
+		}
 		ngSpr.visible = false;
 		ngSpr.setGraphicSize(Std.int(ngSpr.width * 0.8));
 		ngSpr.updateHitbox();
@@ -393,7 +404,7 @@ class TitleState extends MusicBeatState
 			{
 				try
 				{
-					var titleJSON:TitleData = tjson.TJSON.parse(titleRaw);
+					var titleJSON:TitleData = jsonmod.Json.parse(titleRaw);
 					gfPosition.set(titleJSON.gfx, titleJSON.gfy);
 					logoPosition.set(titleJSON.titlex, titleJSON.titley);
 					enterPosition.set(titleJSON.startx, titleJSON.starty);
@@ -407,7 +418,7 @@ class TitleState extends MusicBeatState
 						danceRightFrames = titleJSON.dance_right;
 					useIdle = (titleJSON.idle == true);
 
-					if (titleJSON.backgroundSprite != null && StringTools.trim(titleJSON.backgroundSprite).length > 0 && StringTools.trim(titleJSON.backgroundSprite).toLowerCase() != 'none')
+					if (titleJSON.backgroundSprite != null && StringTools.trim(titleJSON.backgroundSprite).length > 0)
 					{
 						var bg:FlxSprite = new FlxSprite().loadGraphic(Paths.image(titleJSON.backgroundSprite));
 						bg.antialiasing = ClientPrefs.data.antialiasing;
@@ -468,7 +479,6 @@ class TitleState extends MusicBeatState
 
 	function getIntroTextShit():Array<Array<String>>
 	{
-		// Intentar obtener introTexts localizados primero
 		#if TRANSLATIONS_ALLOWED
 		var localizedIntros:Array<Array<String>> = Language.getLocalizedIntroTexts();
 		if (localizedIntros != null && localizedIntros.length > 0)
@@ -477,7 +487,6 @@ class TitleState extends MusicBeatState
 		}
 		#end
 
-		// Fallback: usar archivo introText.txt, primero mods y luego assets base
 		var firstArray:Array<String> = [];
 		#if MODS_ALLOWED
 		firstArray = Mods.mergeAllTextsNamed('data/introText.txt');
@@ -632,7 +641,7 @@ class TitleState extends MusicBeatState
 					FlxTween.tween(FlxG.camera, {y: FlxG.height}, 1.6, {ease: FlxEase.expoIn, startDelay: 0.4});
 					new FlxTimer().start(1.7, function(tmr:FlxTimer)
 					{
-						MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('MainMenuState', function() return new MainMenuState()));
+						MusicBeatState.switchState(MainMenuStateSelector.create());
 						closedState = true;
 					});
 					// FlxG.sound.play(Paths.music('titleShoot'), 0.7);
@@ -647,14 +656,12 @@ class TitleState extends MusicBeatState
 						easterEggKeysBuffer += keyName;
 						if (easterEggKeysBuffer.length >= 32)
 							easterEggKeysBuffer = easterEggKeysBuffer.substring(1);
-						// trace('Test! Allowed Key pressed!!! Buffer: ' + easterEggKeysBuffer);
 
 						for (wordRaw in easterEggKeys)
 						{
 							var word:String = wordRaw.toUpperCase(); // just for being sure you're doing it right
 							if (StringTools.contains(easterEggKeysBuffer, word))
 							{
-								// trace('YOOO! ' + word);
 								if (FlxG.save.data.psychDevsEasterEgg == word)
 									FlxG.save.data.psychDevsEasterEgg = '';
 								else
@@ -784,7 +791,7 @@ class TitleState extends MusicBeatState
 					FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 					FlxG.sound.music.fadeIn(4, 0, 0.7);
 				case 3:
-					createCoolText([Language.getPhrase('states.title.intro.plus_engine_by', 'Plus Engine by'), 'Lenin Asto'], -90);
+					createCoolText([Language.getPhrase('states.title.intro.plus_engine_by', 'Plus Engine by'), 'Lenin Asto'], -70);
 				case 5:
 					createCoolText([Language.getPhrase('states.title.intro.mic_engine_by', "Mic'd Engine by"), 'The One From 2005'], 250);
 				case 7:
@@ -833,11 +840,18 @@ class TitleState extends MusicBeatState
 		remove(ngSpr);
 		remove(credGroup);
 		FlxG.camera.flash(FlxColor.WHITE, flashDuration);
+		logoBl.scale.set(0.45, 0.45);
+		logoBl.updateHitbox();
+		logoBl.screenCenter();
+		var logoX:Float = logoBl.x;
+		var logoY:Float = logoBl.y;
+		logoBl.scale.set(0.6, 0.6);
+		logoBl.updateHitbox();
 		FlxTween.tween(logoBl, {
 			'scale.x': 0.45,
 			'scale.y': 0.45,
-			x: -165,
-			y: -125
+			x: logoX,
+			y: logoY
 		}, 1.3, {ease: FlxEase.expoInOut, startDelay: 1.3});
 		FlxTween.tween(gfDance, {y: 20}, 2.3, {ease: FlxEase.expoInOut, startDelay: 0.8});
 		titleText.visible = true;

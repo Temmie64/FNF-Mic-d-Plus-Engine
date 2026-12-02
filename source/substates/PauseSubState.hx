@@ -145,7 +145,10 @@ class PauseSubState extends MusicBeatSubstate
 		try
 		{
 			if (pauseSong != null)
-				pauseMusic.loadEmbedded(Paths.music(pauseSong), true, true);
+			{
+				var music = Paths.music(pauseSong);
+				if (music != null) pauseMusic.load(music).setup(pauseMusic.volume, true, true);
+			}
 		}
 		catch (e:Dynamic)
 		{
@@ -320,9 +323,7 @@ class PauseSubState extends MusicBeatSubstate
 		regenMenu();
 		cameras = [FlxG.cameras.list[FlxG.cameras.list.length - 1]];
 
-		// The menu itself supports tap and swipe. Keep only Back on mobile so
-		// gameplay controls do not cover pause options.
-		addTouchPad('NONE', 'B');
+		addTouchPad(menuItems.contains('Skip Time') ? 'LEFT_FULL' : 'UP_DOWN', 'A_B');
 		addTouchPadCamera();
 
 		super.create();
@@ -401,25 +402,13 @@ class PauseSubState extends MusicBeatSubstate
 
 		super.update(elapsed);
 
-		var touchAccept:Bool = false;
-		touchHandler.update(true, true, getTouchMenuItemAt, function(index:Int, x:Float, y:Float)
-		{
-			if (index == curSelected)
-				touchAccept = true;
-			else
-			{
-				curSelected = index;
-				changeSelection(0);
-			}
-		}, changeSelection);
-
 		if (controls.BACK || (touchPad != null && touchPad.buttonB.justPressed) #if android || FlxG.android.justReleased.BACK #end)
 		{
 			close();
 			return;
 		}
 
-		if (FlxG.keys.justPressed.F5)
+		if (FlxG.keys.justPressed.F5 && !FlxG.keys.anyJustPressed(ClientPrefs.keyBinds.get('screenshot')))
 		{
 			FlxTransitionableState.skipNextTransIn = true;
 			FlxTransitionableState.skipNextTransOut = true;
@@ -470,7 +459,7 @@ class PauseSubState extends MusicBeatSubstate
 				}
 		}
 
-		if ((controls.ACCEPT || touchAccept) && (cantUnpause <= 0 || !controls.controllerMode))
+		if (controls.ACCEPT && (cantUnpause <= 0 || !controls.controllerMode))
 		{
 			if (menuItems == difficultyChoices)
 			{
@@ -573,7 +562,7 @@ class PauseSubState extends MusicBeatSubstate
 					PlayState.instance.paused = true; // For lua
 					PlayState.instance.vocals.volume = 0;
 					PlayState.instance.canResync = false;
-					MusicBeatState.switchState(backend.ScriptableState.tryCreate('OptionsState', new OptionsState()));
+					MusicBeatState.switchState(OptionsState.createSelected());
 					if (ClientPrefs.data.pauseMusic != 'None')
 					{
 						FlxG.sound.playMusic(Paths.music(Paths.formatToSongPath(ClientPrefs.data.pauseMusic)), pauseMusic.volume);
@@ -594,9 +583,7 @@ class PauseSubState extends MusicBeatSubstate
 						Mods.loadTopMod();
 						var target = PlayState.isStoryMode ?
 							() -> backend.ScriptableState.tryCreate('StoryMenuState', new StoryMenuState()) :
-							PlayState.isFreeplay ?
-								() -> states.FreeplayStateSelector.create() :
-								() -> new PlaySelectionState();
+							() -> states.FreeplayStateSelector.create();
 
 						if (ClientPrefs.data.stickerTransition)
 						{
@@ -624,7 +611,7 @@ class PauseSubState extends MusicBeatSubstate
 
 		if (touchPad == null) // sometimes it dosent add the tpad, hopefully this fixes it
 		{
-			addTouchPad('NONE', 'B');
+			addTouchPad(menuItems.contains('Skip Time') ? 'LEFT_FULL' : 'UP_DOWN', 'A_B');
 			addTouchPadCamera();
 		}
 	}
@@ -706,7 +693,8 @@ class PauseSubState extends MusicBeatSubstate
 		if (grpMenuShit == null)
 			return TouchScrollHandler.NO_TARGET;
 		for (index => item in grpMenuShit.members)
-			if (item != null && x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height)
+			if (item != null && x >= 0 && x <= FlxG.width
+				&& y >= item.y - 18 && y <= item.y + Math.max(item.height, 68) + 18)
 				return index;
 		return TouchScrollHandler.NO_TARGET;
 	}
@@ -869,3 +857,4 @@ class PauseSubState extends MusicBeatSubstate
 	public function rebuildMenu():Void
 		regenMenu();
 }
+

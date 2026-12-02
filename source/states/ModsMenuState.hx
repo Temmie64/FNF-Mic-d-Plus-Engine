@@ -11,27 +11,17 @@ import objects.AttachedSprite;
 import options.ModSettingsSubState;
 import openfl.display.BitmapData;
 import lime.utils.Assets;
-import flixel.tweens.FlxTween;
-import flixel.util.FlxAxes;
-import flixel.addons.display.FlxBackdrop;
-import flixel.util.FlxGradient;
+
 
 class ModsMenuState extends MusicBeatState {
 	static final FILTER_KEYS:Array<String> = ['all', 'enabled', 'disabled', 'launchable'];
 
 	var bg:FlxSprite;
-	var checker:FlxBackdrop = new FlxBackdrop(Paths.image('MicUp/Play_Checker'), flixel.util.FlxAxes.XY);
-	var gradientBar:FlxSprite = FlxGradient.createGradientFlxSprite(Math.round(FlxG.width),512, [0x00ff0000, 0x55FFBDF8, 0xAAFFFDF3], 1, 90, true);
-	var side:FlxSprite;
 	var modsList:ModsList;
 	var modsGroup:FlxTypedGroup<ModItem>; // every installed mod
 	var view:Array<ModItem> = []; // the filtered/searched subset shown in the list
 	var curSel:Int = 0;
 	var scrollOffset:Int = 0; // index of the first visible row (top-anchored)
-	var intendedColor:Int;
-	var colorTween:FlxTween;
-	var colorTween2:FlxTween;
-	var colorTween3:FlxTween;
 
 	// header
 	var headerBar:FlxSprite;
@@ -111,20 +101,6 @@ class ModsMenuState extends MusicBeatState {
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		add(bg);
 		bg.screenCenter();
-
-		gradientBar.y = FlxG.height - gradientBar.height;
-		add(gradientBar);
-		gradientBar.scrollFactor.set(0, 0);
-
-		add(checker);
-		checker.scrollFactor.set(0, 0.07);
-
-		side = new FlxSprite(0).loadGraphic(Paths.image('MicUp/modsAsset'));
-		side.scrollFactor.x = 0;
-		side.scrollFactor.y = 0;
-		side.antialiasing = true;
-		side.screenCenter();
-		add(side);
 
 		// ---- Header ----
 		headerBar = FlxSpriteUtil.drawRoundRect(new FlxSprite(margin,
@@ -279,16 +255,10 @@ class ModsMenuState extends MusicBeatState {
 					break;
 				}
 		}
-
-		intendedColor = bg.color;
 		layoutList();
 		updateDetail();
 		_lastControllerMode = controls.controllerMode;
 		super.create();
-
-		FlxG.camera.zoom = 0.6;
-		FlxG.camera.alpha = 0;
-		FlxTween.tween(FlxG.camera, {zoom: 1, alpha: 1}, 0.5, {ease: FlxEase.quartInOut});
 
 		#if mobile
 		addTouchPad('FULL', 'A_B');
@@ -403,10 +373,6 @@ class ModsMenuState extends MusicBeatState {
 				FlxG.sound.play(Paths.sound('cancelMenu'));
 				return;
 			}
-			FlxTween.tween(FlxG.camera, { zoom: 2}, 0.4, { ease: FlxEase.expoIn});
-			FlxTween.tween(bg, { y: 0-bg.height}, 0.4, { ease: FlxEase.expoIn });
-			FlxTween.tween(side, { alpha:0}, 0.4, { ease: FlxEase.quartInOut});
-			FlxTween.tween(checker, { alpha:0}, 0.4, { ease: FlxEase.quartInOut});
 			exitMenu();
 			return;
 		}
@@ -490,8 +456,6 @@ class ModsMenuState extends MusicBeatState {
 		}
 
 		super.update(elapsed);
-		checker.x -= -0.27 / (ClientPrefs.data.framerate / 60);
-		checker.y -= 0.63 / (ClientPrefs.data.framerate / 60);
 	}
 
 	// ──────────────────────────────────────────────────── navigation ──
@@ -576,8 +540,10 @@ class ModsMenuState extends MusicBeatState {
 			item.selectBg.visible = (vi == curSel && item.visible);
 
 			var enabled = !modsList.disabled.contains(item.folder);
-			item.icon.color = enabled ? FlxColor.WHITE : 0xFFFF6666;
-			item.text.color = enabled ? FlxColor.WHITE : FlxColor.GRAY;
+			var launched = isLaunchedMod(item.folder);
+			item.selectBg.color = FlxColor.WHITE;
+			item.icon.color = launched ? 0xFF66FF66 : (enabled ? FlxColor.WHITE : 0xFFFF6666);
+			item.text.color = launched ? 0xFF66FF66 : (enabled ? FlxColor.WHITE : FlxColor.GRAY);
 		}
 	}
 
@@ -597,8 +563,6 @@ class ModsMenuState extends MusicBeatState {
 
 		FlxTween.cancelTweensOf(bg);
 		FlxTween.color(bg, 0.5, bg.color, m.bgColor);
-		FlxTween.color(checker, 0.5, checker.color, m.checkerColor);
-		FlxTween.color(side, 0.5, side.color, m.sideColor);
 
 		bannerImg.clipRect = null;
 		if (m.bannerPath != null) {
@@ -735,7 +699,7 @@ class ModsMenuState extends MusicBeatState {
 
 	// ───────────────────────────────────────────────────── actions ──
 	function launchSelected() {
-		#if (HSCRIPT_ALLOWED && MODS_ALLOWED && !mobile)
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
 		var m = currentMod();
 		if (m == null)
 			return;
@@ -754,7 +718,7 @@ class ModsMenuState extends MusicBeatState {
 		FlxG.mouse.visible = false;
 		FlxG.autoPause = ClientPrefs.data.autoPause;
 		if (!scripting.ScriptedStates.launchMod(m.folder))
-			MusicBeatState.switchState(backend.ScriptableState.tryCreate('MainMenuState', new MainMenuState()));
+			MusicBeatState.switchState(MainMenuStateSelector.create());
 		#else
 		FlxG.sound.play(Paths.sound('cancelMenu'));
 		#end
@@ -1029,9 +993,12 @@ class ModsMenuState extends MusicBeatState {
 				FreeplayState.vocals.fadeOut(0.3);
 				FreeplayState.vocals = null;
 			}
-			FlxG.camera.fade(FlxColor.BLACK, 0.5, false, FlxG.resetGame, false);
+			// Do not use FlxG.resetGame here: it may recreate the previous state.
+			// A restart-required mod-list change must always re-enter the engine
+			// bootstrap after its launch context was cleared.
+			FlxG.camera.fade(FlxColor.BLACK, 0.5, false, function() FlxG.switchState(() -> new InitState.InitialState()), false);
 		} else {
-			MusicBeatState.switchState(backend.ScriptableState.tryCreate('MainMenuState', new MainMenuState()));
+			MusicBeatState.switchState(MainMenuStateSelector.create());
 		}
 
 		persistentUpdate = false;
@@ -1057,8 +1024,6 @@ class ModItem extends FlxSpriteGroup {
 	public var desc:String = '';
 	public var iconFps:Int = 10;
 	public var bgColor:FlxColor = 0xFF665AFF;
-	public var checkerColor:FlxColor = 0xFF665AFF;
-	public var sideColor:FlxColor = 0xFF665AFF;
 	public var pack:Dynamic = null;
 	public var folder:String = 'unknownMod';
 	public var mustRestart:Bool = false;
@@ -1083,10 +1048,10 @@ class ModItem extends FlxSpriteGroup {
 		desc = Language.getPhrase('states.mods_menu.no_description', 'No description provided.');
 		pack = Mods.getPack(folder);
 
-		var path:String = Paths.mods('$folder/data/settings.json');
-		if (FileSystem.exists(path)) {
+		var path:String = Mods.resolveModPath(folder, 'data/settings.json');
+		if (path != null && FileSystem.exists(path)) {
 			try {
-				settings = cast tjson.TJSON.parse(File.getContent(path));
+				settings = cast jsonmod.Json.parse(File.getContent(path));
 			} catch (e:Dynamic) {
 				var errorTitle = Language.getPhrase('states.mods_menu.settings_error.title', 'Mod name: {1}', [Mods.currentModDirectory]);
 				var errorMsg = Language.getPhrase('states.mods_menu.settings_error.message', 'An error occurred: {1}', [e]);
@@ -1155,10 +1120,6 @@ class ModItem extends FlxSpriteGroup {
 				var color:Array<Dynamic> = cast packColor;
 				this.bgColor = FlxColor.fromRGB(color[0] != null ? color[0] : 170, color[1] != null ? color[1] : 0,
 					color[2] != null ? color[2] : 255);
-				this.checkerColor = FlxColor.fromRGB(color[0] != null ? color[0] : 170, color[1] != null ? color[1] : 0,
-					color[2] != null ? color[2] : 255);
-				this.sideColor = FlxColor.fromRGB(color[0] != null ? color[0] : 170, color[1] != null ? color[1] : 0,
-					color[2] != null ? color[2] : 255);
 			}
 			this.mustRestart = (packRestart == true);
 		}
@@ -1205,10 +1166,6 @@ class ModItem extends FlxSpriteGroup {
 
 class MenuButton extends FlxSpriteGroup {
 	public var bg:FlxSprite;
-	public var intendedColor:Int;
-	public var colorTween:FlxTween;
-	public var colorTween2:FlxTween;
-	public var colorTween3:FlxTween;
 	public var textOn:Alphabet;
 	public var textOff:Alphabet;
 	public var icon:FlxSprite;

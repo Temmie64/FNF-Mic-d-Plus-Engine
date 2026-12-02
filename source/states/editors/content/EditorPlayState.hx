@@ -1,5 +1,7 @@
 package states.editors.content;
 
+import backend.ui.EditorText;
+
 import backend.Song;
 import backend.Rating;
 import objects.Note;
@@ -113,20 +115,20 @@ class EditorPlayState extends MusicBeatSubstate
 		generateStaticArrows(1);
 		/***************/
 
-		scoreTxt = new FlxText(10, FlxG.height - 50, FlxG.width - 20, "", 20);
+		scoreTxt = new EditorText(10, FlxG.height - 50, FlxG.width - 20, "", 20);
 		scoreTxt.setFormat(Paths.font("vcr.ttf"), 20, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		scoreTxt.scrollFactor.set();
 		scoreTxt.borderSize = 1.25;
 		scoreTxt.visible = !ClientPrefs.data.hideHud;
 		add(scoreTxt);
 
-		dataTxt = new FlxText(10, 580, FlxG.width - 20, Language.getPhrase('editors.playtest.ui.section_0', "Section: 0"), 20);
+		dataTxt = new EditorText(10, 580, FlxG.width - 20, Language.getPhrase('editors.playtest.ui.section_0', "Section: 0"), 20);
 		dataTxt.setFormat(Paths.font("vcr.ttf"), 20, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		dataTxt.scrollFactor.set();
 		dataTxt.borderSize = 1.25;
 		add(dataTxt);
 
-		var tipText:FlxText = new FlxText(10, FlxG.height - 24, 0,
+		var tipText:FlxText = new EditorText(10, FlxG.height - 24, 0,
 			'Press ${(controls.mobileC) ? #if android 'BACK' #else 'X' #end : 'ESC'} to Go Back to Chart Editor', 16);
 		tipText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		tipText.borderSize = 2;
@@ -262,7 +264,6 @@ class EditorPlayState extends MusicBeatSubstate
 	{
 		if (lastBeatHit >= curBeat)
 		{
-			// trace('BEAT HIT: ' + curBeat + ', LAST HIT: ' + lastBeatHit);
 			return;
 		}
 		notes.sort(FlxSort.byY, ClientPrefs.data.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING);
@@ -295,7 +296,7 @@ class EditorPlayState extends MusicBeatSubstate
 	function startSong():Void
 	{
 		startingSong = false;
-		@:privateAccess inst.loadEmbedded(FlxG.sound.music._sound);
+		@:privateAccess inst.load(FlxG.sound.music._sound);
 		inst.looped = false;
 		inst.onComplete = finishSong;
 		inst.volume = vocals.volume = opponentVocals.volume = 1;
@@ -411,6 +412,7 @@ class EditorPlayState extends MusicBeatSubstate
 
 					var sustainNote:Note = new Note(swagNote.strumTime + (curStepCrochet * susNote), note.noteData, oldNote, true, this);
 					sustainNote.isSustainEnd = (susNote == roundSus - 1);
+						sustainNote.sustainStepLength = curStepCrochet;
 					sustainNote.mustPress = swagNote.mustPress;
 					sustainNote.gfNote = swagNote.gfNote;
 					sustainNote.noteType = swagNote.noteType;
@@ -710,7 +712,6 @@ class EditorPlayState extends MusicBeatSubstate
 	{
 		var eventKey:FlxKey = event.keyCode;
 		var key:Int = PlayState.getKeyFromEvent(keysArray, eventKey);
-		// trace('Pressed: ' + eventKey);
 
 		if (!controls.controllerMode)
 		{
@@ -746,7 +747,6 @@ class EditorPlayState extends MusicBeatSubstate
 		if (plrInputNotes.length != 0)
 		{ // slightly faster than doing `> 0` lol
 			var funnyNote:Note = plrInputNotes[0]; // front note
-			// trace('✡⚐🕆☼ 💣⚐💣');
 
 			if (plrInputNotes.length > 1)
 			{
@@ -783,7 +783,6 @@ class EditorPlayState extends MusicBeatSubstate
 	{
 		var eventKey:FlxKey = event.keyCode;
 		var key:Int = PlayState.getKeyFromEvent(keysArray, eventKey);
-		// trace('Pressed: ' + eventKey);
 
 		if (!controls.controllerMode && key > -1)
 			keyReleased(key);

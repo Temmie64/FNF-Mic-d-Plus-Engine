@@ -3,16 +3,13 @@ package states;
 import flixel.FlxObject;
 import flixel.effects.FlxFlicker;
 import flixel.graphics.frames.FlxAtlasFrames;
+import flixel.group.FlxGroup.FlxTypedGroup;
 import states.editors.MasterEditorMenu;
 import options.OptionsState;
 import flixel.text.FlxText;
+import objects.Cursor;
+import objects.Cursor.CursorMode;
 import openfl.display.BitmapData;
-import flixel.FlxCamera;
-import flixel.tweens.FlxEase;
-import flixel.tweens.FlxTween;
-import flixel.addons.display.FlxBackdrop;
-import flixel.util.FlxGradient;
-import flixel.util.FlxAxes;
 #if mobile
 import mobile.backend.MobileScaleMode;
 #end
@@ -28,7 +25,6 @@ class MainMenuState extends MusicBeatState
 {
 	public static var fnfVersion:String = '0.2.8';
 	public static var plusEngineVersion:String = '1.3'; // Nothing interesting =)
-	public static var micUP:String = '2.0.3';
 	public static var psychEngineVersion:String = "1.0.4 (" + plusEngineVersion + ")"; // This is also used for Discord RPC
 	public static var curSelected:Int = 0;
 	public static var curColumn:MainMenuColumn = MainMenuColumn.CENTER;
@@ -59,21 +55,17 @@ class MainMenuState extends MusicBeatState
 	}
 
 	// Centered/Text options
-	public var optionShit:Array<String> = ['play', #if MODS_ALLOWED 'mods', #end 'credits', 'options'];
+	public var optionShit:Array<String> = ['story_mode', 'freeplay', #if MODS_ALLOWED 'mods', #end 'credits'];
 
 	public var leftOption:String = #if ACHIEVEMENTS_ALLOWED 'achievements' #else null #end;
-	public var rightOption:String = null;
+	public var rightOption:String = 'options';
 
-	var magenta:FlxSprite;
-	var bg:FlxSprite;
-	var side:FlxSprite;
-	var camFollow:FlxObject;
-
-	//var checker:FlxBackdrop = new FlxBackdrop(Paths.image('MicUp/Main_Checker'), 0.2, 0.2, true, true);
-	var checker:FlxBackdrop = new FlxBackdrop(Paths.image('MicUp/Main_Checker'), flixel.util.FlxAxes.XY);
-	var gradientBar:FlxSprite = FlxGradient.createGradientFlxSprite(Math.round(FlxG.width),512, [0x00FF0000, 0x55AE59E4, 0xAA19ECFF], 1, 90, true);
-	var camLerp:Float = 0.1;
-	private var camGame:FlxCamera;
+	public var magenta:FlxSprite;
+	public var camFollow:FlxObject;
+	private var usePlusLayout:Bool = false;
+	private var plusLogo:FlxSprite;
+	private var plusVizBars:FlxTypedGroup<FlxSprite>;
+	private static inline var PLUS_VIZ_BAR_COUNT:Int = 30;
 
 	static var showOutdatedWarning:Bool = true;
 	static var updateWarningShown:Bool = false;
@@ -81,6 +73,7 @@ class MainMenuState extends MusicBeatState
 	override function create()
 	{
 		super.create();
+		usePlusLayout = false;
 
 		Mods.loadTopMod();
 
@@ -89,49 +82,19 @@ class MainMenuState extends MusicBeatState
 		DiscordClient.changePresence(Language.getPhrase('states.main_menu.presence', 'In the Menus'), null);
 		#end
 
-		camGame = new FlxCamera();
-		FlxG.cameras.reset(camGame);
-		FlxG.cameras.setDefaultDrawTarget(camGame, true);
-
 		persistentUpdate = persistentDraw = true;
 
-		var yScroll:Float = Math.max(0.25 - (0.05 * (optionShit.length - 4)), 0.1);
-		/*var bg:FlxSprite = new FlxSprite(-80).loadGraphic(Paths.image('menuBG'));
+		var yScroll:Float = 0.25;
+		var bg:FlxSprite = new FlxSprite(-80).loadGraphic(Paths.image('menuBG'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.scrollFactor.set(0, yScroll);
 		bg.setGraphicSize(Std.int(bg.width * 1.175));
 		bg.updateHitbox();
 		bg.screenCenter();
-		add(bg);*/
-
-		bg = new FlxSprite(-89).loadGraphic(Paths.image('MicUp/mBG_Main'));
-		bg.scrollFactor.x = 0;
-		bg.scrollFactor.y = 0.16;
-		bg.setGraphicSize(Std.int(bg.width * 1.125));
-		bg.updateHitbox();
-		bg.screenCenter();
-		bg.antialiasing = true;
-		bg.angle = 179;
 		add(bg);
 
 		camFollow = new FlxObject(0, 0, 1, 1);
 		add(camFollow);
-
-		//gradientBar = FlxGradient.createGradientFlxSprite(Math.round(FlxG.width), 512, [0x00ff0000, 0x55AE59E4, 0xAA19ECFF], 1, 90, true);
-		gradientBar.y = FlxG.height - gradientBar.height;
-		add(gradientBar);
-		gradientBar.scrollFactor.set(0, 0);
-
-		add(checker);
-		checker.scrollFactor.set(0, 0.07);
-
-		side = new FlxSprite(0).loadGraphic(Paths.image('MicUp/Main_Side'));
-		side.scrollFactor.x = 0;
-		side.scrollFactor.y = 0;
-		side.x += -20;
-		side.antialiasing = true;
-		side.alpha = 0;
-		add(side);
 
 		magenta = new FlxSprite(-80).loadGraphic(Paths.image('menuDesat'));
 		magenta.antialiasing = ClientPrefs.data.antialiasing;
@@ -142,47 +105,57 @@ class MainMenuState extends MusicBeatState
 		magenta.visible = false;
 		magenta.color = 0xFFfd719b;
 		add(magenta);
+		if (usePlusLayout)
+			createPlusDecor();
 
 		menuItems = new PlusMainMenuItemGroup();
 		add(menuItems);
 
-		var offset:Float = 108 - (Math.max(optionShit.length, 4) - 4) * 80;
 		for (num => option in optionShit)
 		{
-			var item:FlxSprite = createMenuItem(option, 0, 40 + (num * 200) + offset);
-			item.x = item.width / 4 + (num * 180) - 30;
-			var scroll:Float = optionShit.length < 6 ? 0 : (optionShit.length - 4) * 0.135;
-			item.scrollFactor.set(0, scroll);
-			tweenMenuItemIn(item);
+			var item:FlxSprite = createMenuItem(option, 0, (num * 140) + 90);
+			if (usePlusLayout)
+			{
+				item.x = safeX(84);
+				item.y = 132 + num * 102;
+			}
+			else
+			{
+				item.y += (4 - optionShit.length) * 70;
+				item.screenCenter(X);
+			}
 		}
 
 		if (leftOption != null)
 		{
 			leftItem = createMenuItem(leftOption, safeX(60), 490);
-			tweenMenuItemIn(leftItem);
+			if (usePlusLayout)
+			{
+				leftItem.x = safeX(safeWidth() - leftItem.width - 38);
+				leftItem.y = 34;
+			}
 		}
 		if (rightOption != null)
 		{
 			rightItem = createMenuItem(rightOption, safeX(safeWidth() - 60), 490);
-			rightItem.x -= rightItem.width;
-			tweenMenuItemIn(rightItem);
+			if (usePlusLayout)
+			{
+				rightItem.x = safeX(safeWidth() - rightItem.width - 38);
+				rightItem.y = FlxG.height - rightItem.height - 42;
+			}
+			else
+				rightItem.x -= rightItem.width;
 		}
+		if (usePlusLayout)
+			animatePlusEntrance();
 
 		var buildLine:String = BuildInfo.versionLine();
 		var hasBuildLine:Bool = buildLine.length > 0;
-
-		var micUpVer:FlxText = new FlxText(safeX(12), FlxG.height - (hasBuildLine ? 80 : 64), 0,
-			Language.getPhrase('states.main_menu.version.mic_engine', "Mic'd Up v{1}", [micUP]), 12);
-		micUpVer.scrollFactor.set();
-		micUpVer.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		add(micUpVer);
-
 		var psychVer:FlxText = new FlxText(safeX(12), FlxG.height - (hasBuildLine ? 64 : 44), 0,
 			Language.getPhrase('states.main_menu.version.psych_engine', 'Psych Engine v{1}', [psychEngineVersion]), 12);
 		psychVer.scrollFactor.set();
 		psychVer.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		add(psychVer);
-
 		var fnfVer:FlxText = new FlxText(safeX(12), FlxG.height - (hasBuildLine ? 44 : 24), 0,
 			Language.getPhrase('states.main_menu.version.friday_night_funkin', "Friday Night Funkin' v{1}", [fnfVersion]), 12);
 		fnfVer.scrollFactor.set();
@@ -216,14 +189,84 @@ class MainMenuState extends MusicBeatState
 		tryShowModSecurityWarning();
 		#end
 
-		FlxG.camera.follow(camFollow, null, camLerp);
-		FlxG.camera.zoom = 3;
-		FlxTween.tween(FlxG.camera, {zoom: 1}, 1.4, {ease: FlxEase.expoInOut});
-		FlxTween.tween(bg, {angle: 0}, 1.2, {ease: FlxEase.quartInOut});
-		FlxTween.tween(side, {alpha: 1}, 1, {ease: FlxEase.quartInOut});
+		FlxG.camera.follow(camFollow, null, 0.15);
+		if (usePlusLayout)
+			camFollow.setPosition(FlxG.width * 0.5, FlxG.height * 0.5);
 
 		addTouchPad('NONE', 'E_X');
 
+	}
+
+	function createPlusDecor():Void
+	{
+		plusVizBars = new FlxTypedGroup<FlxSprite>();
+		var barWidth:Int = Std.int(Math.max(2, FlxG.width / PLUS_VIZ_BAR_COUNT - 3));
+		for (i in 0...PLUS_VIZ_BAR_COUNT)
+		{
+			var bar = new FlxSprite(i * (barWidth + 3), FlxG.height - 26).makeGraphic(barWidth, 1, FlxColor.WHITE);
+			bar.origin.set(0, 0);
+			bar.alpha = 0.52;
+			plusVizBars.add(bar);
+		}
+		add(plusVizBars);
+
+		plusLogo = new FlxSprite();
+		plusLogo.frames = Paths.getSparrowAtlas('logoBumpin');
+		plusLogo.animation.addByPrefix('bump', 'logo bumpin', 24, false);
+		plusLogo.animation.play('bump');
+		plusLogo.antialiasing = ClientPrefs.data.antialiasing;
+		plusLogo.setGraphicSize(310);
+		plusLogo.updateHitbox();
+		plusLogo.x = FlxG.width - plusLogo.width - 74;
+		plusLogo.y = (FlxG.height - plusLogo.height) * 0.5 - 12;
+		add(plusLogo);
+	}
+
+	function animatePlusEntrance():Void
+	{
+		for (i in 0...menuItems.length)
+		{
+			var item = menuItems.members[i];
+			if (item == null)
+				continue;
+			var targetX:Float = item.x;
+			item.x = -item.width - 36;
+			item.alpha = 0;
+			FlxTween.tween(item, {x: targetX, alpha: 1}, 0.38 + i * 0.07, {ease: FlxEase.cubeOut});
+		}
+		for (item in [leftItem, rightItem])
+		{
+			if (item == null)
+				continue;
+			var targetX:Float = item.x;
+			item.x = FlxG.width + 28;
+			item.alpha = 0;
+			FlxTween.tween(item, {x: targetX, alpha: 1}, 0.52, {ease: FlxEase.cubeOut});
+		}
+		if (plusLogo != null)
+		{
+			var targetX:Float = plusLogo.x;
+			plusLogo.x = FlxG.width + 40;
+			plusLogo.alpha = 0;
+			FlxTween.tween(plusLogo, {x: targetX, alpha: 1}, 0.58, {ease: FlxEase.backOut});
+		}
+	}
+
+	function updatePlusDecor():Void
+	{
+		if (plusVizBars == null)
+			return;
+		var time:Float = FlxG.sound.music != null ? FlxG.sound.music.time * 0.004 : 0;
+		for (i in 0...plusVizBars.members.length)
+		{
+			var bar = plusVizBars.members[i];
+			if (bar == null)
+				continue;
+			var height:Float = 10 + Math.abs(Math.sin(time + i * 0.39)) * (20 + (i % 5) * 8);
+			bar.scale.y = height;
+			bar.y = FlxG.height - 22 - height;
+			bar.color = FlxColor.interpolate(0xFF8D70F2, FlxColor.WHITE, i / Math.max(1, PLUS_VIZ_BAR_COUNT - 1));
+		}
 	}
 
 	#if MODS_ALLOWED
@@ -272,10 +315,8 @@ class MainMenuState extends MusicBeatState
 
 		if (menuItem.frames != null)
 		{
-			var idleState:String = (name == 'play' || name == 'mods' || name == 'credits' || name == 'options') ? 'basic' : 'idle';
-			var selectedState:String = (name == 'play' || name == 'mods' || name == 'credits' || name == 'options') ? 'white' : 'selected';
-			menuItem.animation.addByPrefix('idle', '$name $idleState', 24, true);
-			menuItem.animation.addByPrefix('selected', '$name $selectedState', 24, true);
+			menuItem.animation.addByPrefix('idle', '$name idle', 24, true);
+			menuItem.animation.addByPrefix('selected', '$name selected', 24, true);
 			menuItem.animation.play('idle');
 		}
 		else
@@ -295,64 +336,8 @@ class MainMenuState extends MusicBeatState
 
 		menuItem.antialiasing = ClientPrefs.data.antialiasing;
 		menuItem.scrollFactor.set();
-		menuItem.ID = menuItems.length;
 		menuItems.add(menuItem);
 		return menuItem;
-	}
-
-	function tweenMenuItemIn(item:FlxSprite):Void
-	{
-		var targetX:Float = item.x;
-		item.x = -800;
-		FlxTween.tween(item, {x: targetX}, 1.3, {ease: FlxEase.expoInOut});
-	}
-
-	function tweenMenuItemOut(item:FlxSprite):Void
-	{
-		FlxTween.cancelTweensOf(item);
-		FlxTween.tween(item, {x: -600}, 0.6, {
-			ease: FlxEase.backIn,
-			onComplete: function(_:FlxTween) item.kill()
-		});
-	}
-
-	function switchMenuOption(option:String, item:FlxSprite):Void
-	{
-		switch (option)
-		{
-			case 'story_mode':
-				MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('StoryMenuState', function() return new StoryMenuState()));
-			case 'freeplay':
-				MusicBeatState.switchState(FreeplayStateSelector.create());
-			case 'play':
-				MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('PlaySelectionState', function() return new PlaySelectionState()));
-
-			#if MODS_ALLOWED
-			case 'mods':
-				MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('ModsMenuState', function() return new ModsMenuState()));
-			#end
-
-			#if ACHIEVEMENTS_ALLOWED
-			case 'achievements':
-				MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('AchievementsMenuState', function() return new AchievementsMenuState()));
-			#end
-
-			case 'credits':
-				MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('CreditsState', function() return new CreditsState()));
-			case 'options':
-				MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('OptionsState', function() return new OptionsState()));
-				OptionsState.onPlayState = false;
-				if (PlayState.SONG != null)
-				{
-					Reflect.setField(PlayState.SONG, 'arrowSkin', null);
-					Reflect.setField(PlayState.SONG, 'splashSkin', null);
-					PlayState.stageUI = 'normal';
-				}
-			default:
-				trace('Menu Item ${option} doesn\'t do anything');
-				selectedSomethin = false;
-				item.visible = true;
-		}
 	}
 
 	function loadMenuAtlasFromDisk(name:String):Null<FlxAtlasFrames>
@@ -405,37 +390,36 @@ class MainMenuState extends MusicBeatState
 	{
 		if (FlxG.sound.music != null && FlxG.sound.music.volume < 0.8)
 			FlxG.sound.music.volume = Math.min(FlxG.sound.music.volume + 0.5 * elapsed, 0.8);
-
-		checker.x -= 0.45 / (ClientPrefs.data.framerate / 60);
-		checker.y -= 0.16 / (ClientPrefs.data.framerate / 60);
+		if (usePlusLayout)
+			updatePlusDecor();
 
 		#if CHECK_FOR_UPDATES
 		tryShowOutdatedWarning();
 		#end
 
-		for (i in 0...optionShit.length)
-		{
-			var item:FlxSprite = menuItems.members[i];
-			var selected:Bool = curColumn == MainMenuColumn.CENTER && i == curSelected;
-			var targetScale:Float = selected ? 1 : 0.7;
-			var targetY:Float = (i * 175) + (selected ? -50 : 0);
-			var lerpAmount:Float = Math.min(elapsed * 9, 1);
-			item.scale.set(FlxMath.lerp(item.scale.x, targetScale, lerpAmount), FlxMath.lerp(item.scale.y, targetScale, lerpAmount));
-			item.y = FlxMath.lerp(item.y, targetY, lerpAmount);
-			item.updateHitbox();
-		}
-
 		if (!selectedSomethin && !isMenuInputBlocked())
 		{
-			if (controls.UI_UP_P)
-				changeItem(-1);
-
-			if (controls.UI_DOWN_P)
-				changeItem(1);
+			if (usePlusLayout && curColumn == MainMenuColumn.RIGHT && controls.UI_UP_P && leftItem != null)
+			{
+				curColumn = MainMenuColumn.LEFT;
+				changeItem();
+			}
+			else if (usePlusLayout && curColumn == MainMenuColumn.LEFT && controls.UI_DOWN_P && rightItem != null)
+			{
+				curColumn = MainMenuColumn.RIGHT;
+				changeItem();
+			}
+			else if (curColumn == MainMenuColumn.CENTER)
+			{
+				if (controls.UI_UP_P)
+					changeItem(-1);
+				if (controls.UI_DOWN_P)
+					changeItem(1);
+			}
 
 			var allowMouse:Bool = allowMouse;
 			if (allowMouse
-				&& ((FlxG.mouse.deltaScreenX != 0 && FlxG.mouse.deltaScreenY != 0)
+				&& ((FlxG.mouse.deltaViewX != 0 && FlxG.mouse.deltaViewY != 0)
 					|| FlxG.mouse.justPressed)) // FlxG.mouse.deltaScreenX/Y checks is more accurate than FlxG.mouse.justMoved
 			{
 				allowMouse = false;
@@ -480,8 +464,8 @@ class MainMenuState extends MusicBeatState
 						var memb:FlxSprite = menuItems.members[i];
 						if (FlxG.mouse.overlaps(memb))
 						{
-							var distance:Float = Math.sqrt(Math.pow(memb.getGraphicMidpoint().x - FlxG.mouse.screenX, 2)
-								+ Math.pow(memb.getGraphicMidpoint().y - FlxG.mouse.screenY, 2));
+							var distance:Float = Math.sqrt(Math.pow(memb.getGraphicMidpoint().x - FlxG.mouse.viewX, 2)
+								+ Math.pow(memb.getGraphicMidpoint().y - FlxG.mouse.viewY, 2));
 							if (dist < 0 || distance < dist)
 							{
 								dist = distance;
@@ -506,6 +490,26 @@ class MainMenuState extends MusicBeatState
 					FlxG.mouse.visible = false;
 			}
 
+			if (this.allowMouse && FlxG.mouse.visible)
+			{
+				var hoveredMenuItem:Bool = leftItem != null && FlxG.mouse.overlaps(leftItem);
+				if (!hoveredMenuItem && rightItem != null)
+					hoveredMenuItem = FlxG.mouse.overlaps(rightItem);
+				if (!hoveredMenuItem && menuItems != null)
+				{
+					for (item in menuItems.members)
+					{
+						if (item != null && FlxG.mouse.overlaps(item))
+						{
+							hoveredMenuItem = true;
+							break;
+						}
+					}
+				}
+				if (hoveredMenuItem)
+					Cursor.requestMode(CursorMode.Pointer);
+			}
+
 			switch (curColumn)
 			{
 				case MainMenuColumn.CENTER:
@@ -521,14 +525,24 @@ class MainMenuState extends MusicBeatState
 					}
 
 				case MainMenuColumn.LEFT:
-					if (controls.UI_RIGHT_P)
+					if (usePlusLayout && controls.UI_DOWN_P && rightItem != null)
+					{
+						curColumn = MainMenuColumn.RIGHT;
+						changeItem();
+					}
+					else if (controls.UI_RIGHT_P)
 					{
 						curColumn = MainMenuColumn.CENTER;
 						changeItem();
 					}
 
 				case MainMenuColumn.RIGHT:
-					if (controls.UI_LEFT_P)
+					if (usePlusLayout && controls.UI_UP_P && leftItem != null)
+					{
+						curColumn = MainMenuColumn.LEFT;
+						changeItem();
+					}
+					else if (controls.UI_LEFT_P)
 					{
 						curColumn = MainMenuColumn.CENTER;
 						changeItem();
@@ -541,11 +555,6 @@ class MainMenuState extends MusicBeatState
 				selectedSomethin = true;
 				FlxG.mouse.visible = false;
 				FlxG.sound.play(Paths.sound('cancelMenu'));
-				FlxTween.tween(FlxG.camera, {zoom: 3}, 0.6, {ease: FlxEase.expoIn});
-				FlxTween.tween(bg, {angle: 35}, 0.6, {ease: FlxEase.expoIn});
-				#if DISCORD_ALLOWED
-				DiscordClient.changePresence(Language.getPhrase('states.story_menu.title', 'Back to the Title Screen.'), null);
-				#end
 				MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('TitleState', function() return new TitleState()));
 			}
 			#if android
@@ -565,8 +574,8 @@ class MainMenuState extends MusicBeatState
 				selectedSomethin = true;
 				FlxG.mouse.visible = false;
 
-				//if (ClientPrefs.data.flashing)
-					//FlxFlicker.flicker(magenta, 1.1, 0.15, false);
+				if (ClientPrefs.data.flashing)
+					FlxFlicker.flicker(magenta, 1.1, 0.15, false);
 
 				var item:FlxSprite;
 				var option:String;
@@ -585,27 +594,50 @@ class MainMenuState extends MusicBeatState
 						item = rightItem;
 				}
 
-				#if DISCORD_ALLOWED
-				DiscordClient.changePresence(Language.getPhrase('states.story_menu.chosen', 'Chosen: ') + option.toUpperCase(), null);
-				#end
+				FlxFlicker.flicker(item, 1, 0.06, false, false, function(flick:FlxFlicker)
+				{
+					switch (option)
+					{
+						case 'story_mode':
+							MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('StoryMenuState', function() return new StoryMenuState()));
+						case 'freeplay':
+							MusicBeatState.switchState(FreeplayStateSelector.create());
+
+						#if MODS_ALLOWED
+						case 'mods':
+							MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('ModsMenuState', function() return new ModsMenuState()));
+						#end
+
+						#if ACHIEVEMENTS_ALLOWED
+						case 'achievements':
+							MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('AchievementsMenuState', function() return new AchievementsMenuState()));
+						#end
+
+						case 'credits':
+							MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('CreditsState', function() return new CreditsState()));
+						case 'options':
+							MusicBeatState.switchState(OptionsState.createSelected());
+							OptionsState.onPlayState = false;
+							if (PlayState.SONG != null)
+							{
+								Reflect.setField(PlayState.SONG, 'arrowSkin', null);
+								Reflect.setField(PlayState.SONG, 'splashSkin', null);
+								PlayState.stageUI = 'normal';
+							}
+						default:
+							trace('Menu Item ${option} doesn\'t do anything');
+							selectedSomethin = false;
+							item.visible = true;
+					}
+				});
 
 				for (memb in menuItems)
 				{
-					if (memb == null || memb == item)
+					if (memb == item)
 						continue;
-					tweenMenuItemOut(memb);
-				}
-				if (leftItem != null && leftItem != item)
-					tweenMenuItemOut(leftItem);
-				if (rightItem != null && rightItem != item)
-					tweenMenuItemOut(rightItem);
 
-				FlxTween.tween(FlxG.camera, {zoom: 5}, 0.8, {ease: FlxEase.expoIn});
-				FlxTween.tween(bg, {angle: 45}, 0.8, {ease: FlxEase.expoIn});
-				new FlxTimer().start(0.35, function(_)
-				{
-					switchMenuOption(option, item);
-				});
+					FlxTween.tween(memb, {alpha: 0}, 0.4, {ease: FlxEase.quadOut});
+				}
 			}
 			else if (controls.justPressed('debug_1') || touchPad.buttonE.justPressed)
 			{
@@ -616,6 +648,13 @@ class MainMenuState extends MusicBeatState
 		}
 
 		super.update(elapsed);
+	}
+
+	override function beatHit():Void
+	{
+		super.beatHit();
+		if (usePlusLayout && plusLogo != null)
+			plusLogo.animation.play('bump', true);
 	}
 
 	function isMenuInputBlocked():Bool
@@ -652,17 +691,7 @@ class MainMenuState extends MusicBeatState
 		if (selectedItem.animation.getByName('selected') != null)
 			selectedItem.animation.play('selected');
 		selectedItem.centerOffsets();
-		camFollow.x = selectedItem.getGraphicMidpoint().x;
-		camFollow.y = selectedItem.getGraphicMidpoint().y;
-		#if DISCORD_ALLOWED
-		var selectedOption:String = switch (curColumn)
-		{
-			case MainMenuColumn.CENTER: optionShit[curSelected];
-			case MainMenuColumn.LEFT: leftOption;
-			case MainMenuColumn.RIGHT: rightOption;
-		};
-		DiscordClient.changePresence(Language.getPhrase('states.story_menu.presence2', 'Main Menu: ') + selectedOption.toUpperCase(), null);
-		#end
+		camFollow.y = usePlusLayout ? FlxG.height * 0.5 : selectedItem.getGraphicMidpoint().y;
 	}
 }
 
@@ -678,3 +707,4 @@ class PlusMainMenuItemGroup extends FlxTypedGroup<FlxSprite>
 		return add(item);
 	}
 }
+

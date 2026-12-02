@@ -35,6 +35,7 @@ import mobile.backend.PsychJNI;
 	public var naughtynessResults:Bool = true;
 	public var gameOverVibration:Bool = false;
 	#if windows
+	public var windowResolution:String = 'Default';
 	public var fullscreenMode:String = 'Borderless'; // 'Borderless', 'Borderless Fix', 'Exclusive'
 	public var windowsGDIEffects:Bool = false; // Requires manual user consent in Gameplay Settings
 	public var maxInstanceSlots:Int = 1; // Maximum simultaneous Plus Engine windows allowed
@@ -46,6 +47,8 @@ import mobile.backend.PsychJNI;
 	public var vsync:Bool = false;
 	public var fpsCounterMode:String = #if mobile 'Visible No Background' #else 'Visible with Background' #end; // FPS counter visibility/detail mode
 	public var fpsDebugLevel:Int = #if mobile 1 #else 2 #end; // Legacy FPSCounter debug level (persistent)
+	public var fpsRainbowColor:Bool = false;
+	public var fpsInterpolateColor:Bool = false;
 	public var framerate:Int = 60;
 	public var framerateMode:String = 'Psych';
 	public var uncapFramerate:Bool = false;
@@ -115,6 +118,7 @@ import mobile.backend.PsychJNI;
 	public var abbreviateScore:Bool = true;
 	public var hideSustainSplash:Bool = false;
 	public var showKeyViewer:Bool = false;
+	public var showJudgementCounter:Bool = false;
 	public var iconBounceType:String = 'Default';
 	public var showRating:Bool = true;
 	public var showCombo:Bool = false;
@@ -179,6 +183,7 @@ import mobile.backend.PsychJNI;
 	public var showWatermark:Bool = false;
 	public var titleIntroVideo:Bool = true;
 	public var autoPause:Bool = true;
+	public var difficultySource:String = 'Charts';
 	#if (cpp && windows)
 	public var instantWindowClose:Bool = true;
 	#end
@@ -190,22 +195,25 @@ import mobile.backend.PsychJNI;
 	public var checkForUpdates:Bool = true;
 	public var comboStacking:Bool = true;
 	public var discordRPC:Bool = true;
+	public var discordRPCMode:String = 'Normal'; // Normal, Game Only, Disabled
 	public var language:String = 'en-US';
 	public var dynamicCombo:Bool = false;
 	public var resultsStateAtEnd:Bool = true;
 	public var vanillaTransition:Bool = false; // Use vanilla Psych Engine transition instead of custom
 	public var stickerTransition:Bool = true; // Show sticker transition when exit
-	public var optionsMenuStyle:String = 'Plus'; // Plus, Psych
 	public var pauseCountdown:Bool = false; // Enable countdown when resuming from pause
 	public var heyIntro:Bool = false; // Boyfriend and Girlfriend do Hey! animation on countdown Go!
 	public var breakTimer:Bool = false; // Show timer when next notes are approaching
-	public var usePsychFreeplay:Bool = true; // Use Psych-style legacy Freeplay instead of PlusEngine Freeplay
+	public var usePsychFreeplay:Bool = true; // Legacy compatibility mirror for freeplayMenuStyle
+	public var mainMenuStyle:String = 'Normal'; // Normal, Plus
+	public var freeplayMenuStyle:String = 'Normal'; // Normal, Plus
+	public var optionsMenuStyle:String = 'Psych';
 	public var cneStyleDragCharacter:Bool = false;
 	public var canDragCameraStage:Bool = true;
 
 	// Mod compatibility / security
 	public var scriptWarns:Bool = true; // Show warnings for deprecated Lua/HScript compatibility APIs
-	public var modSecure:Bool = true; // Scan mod Lua/HScript before allowing sensitive APIs to run
+	public var modSecure:Bool = false; // Opt-in scan for mod Lua/HScript sensitive APIs
 	public var modSecurityChecks:Map<String, Bool> = new Map();
 }
 
@@ -257,6 +265,9 @@ class ClientPrefs
 		'debug_1' => [SEVEN],
 		'debug_2' => [EIGHT],
 		'debug_3' => [SIX],
+		'fps_counter' => [F2],
+		'trace_display' => [F4],
+		'screenshot' => [F5],
 		'fullscreen' => [F11]
 	];
 	public static var gamepadBinds:Map<String, Array<FlxGamepadInputID>> = [
@@ -403,7 +414,10 @@ class ClientPrefs
 
 	public static function saveSettings()
 	{
+		if (data.nfRatingStyle)
+			data.comboStacking = false;
 		syncThemeModeFlags();
+		normalizeMenuStyles();
 		normalizeFPSCounterPrefs();
 		#if windows
 		data.maxInstanceSlots = normalizeMaxInstanceSlots(data.maxInstanceSlots);
@@ -436,6 +450,11 @@ class ClientPrefs
 		for (key in Reflect.fields(data))
 			if (key != 'gameplaySettings' && Reflect.hasField(FlxG.save.data, key))
 				Reflect.setField(data, key, Reflect.field(FlxG.save.data, key));
+		if (!Reflect.hasField(FlxG.save.data, 'discordRPCMode'))
+			data.discordRPCMode = data.discordRPC ? 'Normal' : 'Disabled';
+		if (!['Normal', 'Game Only', 'Disabled'].contains(data.discordRPCMode))
+			data.discordRPCMode = 'Normal';
+		data.discordRPC = data.discordRPCMode != 'Disabled';
 
 		#if android
 		try
@@ -455,6 +474,8 @@ class ClientPrefs
 		// Ignore an old/mobile save value when opening the desktop build.
 		data.runOnLightVisual = false;
 		#end
+		if (data.nfRatingStyle)
+			data.comboStacking = false;
 
 		if (!Reflect.hasField(FlxG.save.data, 'hardwareAccelerationDefaulted'))
 		{
@@ -510,6 +531,9 @@ class ClientPrefs
 		if (!Reflect.hasField(FlxG.save.data, 'menuThemeMode'))
 			data.menuThemeMode = data.menuDarkTheme ? 'Dark' : 'Light';
 		syncThemeModeFlags();
+		if (!Reflect.hasField(FlxG.save.data, 'freeplayMenuStyle'))
+			data.freeplayMenuStyle = data.usePsychFreeplay ? 'Normal' : 'Plus';
+		normalizeMenuStyles();
 
 		if (Main.fpsVar != null)
 			Main.fpsVar.applyPrefs();
@@ -749,6 +773,18 @@ class ClientPrefs
 		data.menuAccentColorCustom = 0xFF000000 | (data.menuAccentColorCustom & 0x00FFFFFF);
 	}
 
+	public static function normalizeMenuStyles():Void
+	{
+		data.mainMenuStyle = normalizeMenuStyle(data.mainMenuStyle);
+		data.freeplayMenuStyle = normalizeMenuStyle(data.freeplayMenuStyle);
+		data.usePsychFreeplay = data.freeplayMenuStyle != 'Plus';
+	}
+
+	static function normalizeMenuStyle(style:String):String
+	{
+		return style != null && style.toLowerCase() == 'plus' ? 'Plus' : 'Normal';
+	}
+
 	static function getInterpolatedDrawFramerate(safeFramerate:Int):Int
 	{
 		#if mobile
@@ -797,3 +833,4 @@ class ClientPrefs
 		FlxG.sound.volumeUpKeys = (!Controls.instance.mobileC && turnOn) ? TitleState.volumeUpKeys : emptyArray;
 	}
 }
+

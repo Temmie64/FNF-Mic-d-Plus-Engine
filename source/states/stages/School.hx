@@ -163,3 +163,4 @@ class School extends BaseStage
 		});
 	}
 }
+

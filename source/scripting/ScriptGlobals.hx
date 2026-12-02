@@ -9,11 +9,22 @@ class ScriptGlobals {
 	public static var registeredCount(default, null):Int = 0;
 	public static var skippedCount(default, null):Int = 0;
 	static var modSaveCache:Map<String, flixel.util.FlxSave> = new Map();
+	static var warnedMissingModchartManager:Bool = false;
 
 	static var keepScriptError:Class<ScriptError> = ScriptError;
 	static var keepScriptBytes:Class<ScriptBytes> = ScriptBytes;
 	static var keepScriptDraw:Class<ScriptDraw> = ScriptDraw;
+	static var keepNoteShaderBatch:Class<NoteShaderBatch> = NoteShaderBatch;
 	static var keepAssetLoader:Class<backend.AssetLoader> = backend.AssetLoader;
+	#if (desktop || mobile)
+	static var keepAwayScene:Class<backend.AwayScene> = backend.AwayScene;
+	static var keepAway3D0:Class<away3d.cameras.lenses.PerspectiveLens> = away3d.cameras.lenses.PerspectiveLens;
+	static var keepAway3D1:Class<away3d.core.base.Geometry> = away3d.core.base.Geometry;
+	static var keepAway3D2:Class<away3d.core.base.SubGeometry> = away3d.core.base.SubGeometry;
+	static var keepAway3D3:Class<away3d.events.Stage3DEvent> = away3d.events.Stage3DEvent;
+	static var keepAway3D4:Class<away3d.materials.TextureMaterial> = away3d.materials.TextureMaterial;
+	static var keepAway3D5:Class<away3d.textures.BitmapTexture> = away3d.textures.BitmapTexture;
+	#end
 	static var keepScriptHttp:Class<backend.ScriptHttp> = backend.ScriptHttp;
 	static var keepBuildInfo:Class<backend.BuildInfo> = backend.BuildInfo;
 	static var keepSecurityReview:Class<backend.SecurityReview> = backend.SecurityReview;
@@ -41,10 +52,25 @@ class ScriptGlobals {
 	static var keepGameplayChangersSubstate:Class<options.GameplayChangersSubstate> = options.GameplayChangersSubstate;
 	static var keepFlxBitmapText:Class<flixel.text.FlxBitmapText> = flixel.text.FlxBitmapText;
 	static var keepFlxMouseEvent:Dynamic = flixel.input.mouse.FlxMouseEvent;
+	static var keepFlxAnimationController:Class<flixel.animation.FlxAnimationController> = flixel.animation.FlxAnimationController;
 	static var keepFlxVideoSprite:Class<hxvlc.flixel.FlxVideoSprite> = hxvlc.flixel.FlxVideoSprite;
 
 	public static final TYPE_IMPORTS:Array<String> = [
 		'backend.Paths',
+		#if (desktop || mobile)
+		'backend.AwayScene',
+		'away3d.cameras.lenses.PerspectiveLens',
+		'away3d.core.base.Geometry',
+		'away3d.core.base.SubGeometry',
+		'away3d.events.Stage3DEvent',
+		'away3d.materials.TextureMaterial',
+		'away3d.textures.BitmapTexture',
+		'away3d.containers.View3D',
+		'away3d.cameras.Camera3D',
+		'away3d.entities.Mesh',
+		'away3d.primitives.PlaneGeometry',
+		'away3d.materials.ColorMaterial',
+		#end
 		'backend.Achievements',
 		'backend.AssetLoader',
 			'backend.ScriptHttp',
@@ -88,6 +114,7 @@ class ScriptGlobals {
 		'psychlua.backend.ModchartSprite',
 		'scripting.ScriptBytes',
 		'scripting.ScriptDraw',
+		'scripting.NoteShaderBatch',
 		'scripting.ScriptError',
 		'cutscenes.CutsceneHandler',
 		'shaders.RainShader',
@@ -115,6 +142,7 @@ class ScriptGlobals {
 		'flixel.FlxBasic',
 		'flixel.FlxObject',
 		'flixel.FlxSprite',
+		'flixel.animation.FlxAnimationController',
 		'flixel.FlxCamera',
 		'flixel.sound.FlxSound',
 		'flixel.math.FlxMath',
@@ -208,6 +236,8 @@ class ScriptGlobals {
 		set('BuildInfo', backend.BuildInfo);
 		set('TransitionManager', backend.TransitionManager);
 		set('Json', haxe.Json);
+		set('TJSON', deprecations.tjson.LegacyTJSON);
+		set('JsonMod', jsonmod.Json);
 		set('parseJson', parseJson);
 		set('stringifyJson', stringifyJson);
 		set('ScriptHttp', backend.ScriptHttp);
@@ -215,6 +245,12 @@ class ScriptGlobals {
 		set('Cursor', objects.Cursor);
 		set('setCursor', function(name:String, ?scale:Float = 1.0, ?offsetX:Int = 0, ?offsetY:Int = 0):Bool return objects.Cursor.setCustom(name, scale, offsetX, offsetY, mod));
 		set('resetCursor', function():Void objects.Cursor.resetCustom());
+		set('loadModNativeLibrary', function(libraryName:String, entryPoint:String, argumentCount:Int):Dynamic {
+			return backend.ModNativeLibrary.loadForMod(mod, libraryName, entryPoint, argumentCount);
+		});
+		set('callModNativeLibrary', function(libraryName:String, entryPoint:String, ?args:Array<Dynamic>):Dynamic {
+			return backend.ModNativeLibrary.callForMod(mod, libraryName, entryPoint, args);
+		});
 		set('TouchUtil', mobile.backend.TouchUtil);
 		set('X', flixel.util.FlxAxes.X);
 		set('Y', flixel.util.FlxAxes.Y);
@@ -263,6 +299,12 @@ class ScriptGlobals {
 		});
 		set('buildScripted', function(path:String, ?args:Array<Dynamic>):Dynamic return ScriptRegistry.instantiate(path, args, mod));
 		set('scriptedClass', function(path:String):Dynamic return ScriptRegistry.resolveClass(path, mod));
+		set('modchartAddModifier', modchartAddModifier);
+		set('modchartAddModifiers', modchartAddModifiers);
+		set('modchartAddPlayfield', modchartAddPlayfield);
+		set('modchartSetModifier', modchartSetModifier);
+		set('modchartEaseModifier', modchartEaseModifier);
+		set('modchartEaseModifierNamed', modchartEaseModifierNamed);
 		set('getModSetting', function(saveTag:String, ?modName:String):Dynamic {
 			if (modName == null)
 				modName = mod;
@@ -277,6 +319,56 @@ class ScriptGlobals {
 		set('Function_StopHScript', psychlua.backend.LuaUtils.Function_StopHScript);
 		set('Function_StopAll', psychlua.backend.LuaUtils.Function_StopAll);
 	}
+
+	/** Stable HScript bridge for class-based modcharts. Avoids static-class access,
+	 * which hxscript exposes differently from native Haxe. */
+	public static function modchartAddModifier(name:String, ?field:Int = -1):Void {
+		var manager = getModchartManager('addModifier("$name")');
+		if (manager != null) manager.addModifier(name, field);
+	}
+
+	public static function modchartAddModifiers(names:Array<String>, ?field:Int = -1):Void {
+		var manager = getModchartManager('addModifiers');
+		if (manager == null || names == null)
+			return;
+		for (name in names)
+			if (name != null && name.length > 0)
+				manager.addModifier(name, field);
+	}
+
+	/** Creates an additional Manager playfield for a class-based modchart.
+	 * The returned index can be passed to the other modchart bridge calls. */
+	public static function modchartAddPlayfield(?name:String):Int {
+		var manager = getModchartManager('addPlayfield');
+		return manager != null ? manager.addPlayfield(name) : -1;
+	}
+
+	public static function modchartSetModifier(name:String, beat:Float, value:Float, ?player:Int = -1, ?field:Int = -1):Void {
+		var manager = getModchartManager('set("$name")');
+		if (manager != null) manager.set(name, beat, value, player, field);
+	}
+
+	public static function modchartEaseModifier(name:String, beat:Float, length:Float, value:Float, ?player:Int = -1, ?field:Int = -1):Void {
+		var manager = getModchartManager('ease("$name")');
+		if (manager != null) manager.ease(name, beat, length, value, flixel.tweens.FlxEase.linear, player, field);
+	}
+
+	public static function modchartEaseModifierNamed(name:String, beat:Float, length:Float, value:Float, easeName:String, ?player:Int = -1,
+			?field:Int = -1):Void {
+		var manager = getModchartManager('ease("$name")');
+		if (manager != null) manager.ease(name, beat, length, value, psychlua.backend.LuaUtils.getTweenEaseByString(easeName), player, field);
+	}
+
+	static function getModchartManager(action:String):Null<modchart.Manager> {
+		var manager = modchart.Manager.instance;
+		if (manager != null) { warnedMissingModchartManager = false; return manager; }
+		if (!warnedMissingModchartManager) {
+			warnedMissingModchartManager = true;
+			ScriptError.warn('modchart bridge', '$action was called before Manager initialization. Use onInitModchart(), not onCreate().');
+		}
+		return null;
+	}
+
 
 	public static function getVar(name:String):Dynamic
 		return backend.MusicBeatState.getVariables().get(name);
@@ -416,7 +508,10 @@ class ScriptGlobals {
 		return min + (max - min) * (FlxG.random.int(0, 1000000) / 1000000.0);
 
 	public static function switchState(state:flixel.FlxState):Void
+	{
+		deprecations.HaxeLibDeprecations.warnLegacyStateCall('switchState', state);
 		backend.MusicBeatState.switchState(state);
+	}
 
 	static function sharedInput(set:(String, Dynamic) -> Void):Void {
 		set('keyboardJustPressed', keyboardJustPressed);

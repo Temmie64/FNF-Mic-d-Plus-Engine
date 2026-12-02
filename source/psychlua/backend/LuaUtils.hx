@@ -13,6 +13,7 @@ import substates.GameOverSubstate;
 
 typedef LuaTweenOptions = {
 	type:FlxTweenType,
+	framerate:Float,
 	startDelay:Float,
 	onUpdate:Null<String>,
 	onStart:Null<String>,
@@ -49,15 +50,24 @@ class LuaUtils
 
 	public static function getLuaTween(options:Dynamic)
 	{
-		return (options != null) ? {
+		if (options == null) return null;
+		var rate:Dynamic = Reflect.field(options, 'framerate');
+		var framerate:Float = 0;
+		if (Std.isOfType(rate, Int) || Std.isOfType(rate, Float))
+		{
+			var value:Float = rate;
+			if (Math.isFinite(value) && value > 0) framerate = value;
+		}
+		return {
 			type: getTweenTypeByString(options.type),
+			framerate: framerate,
 			startDelay: options.startDelay != null ? options.startDelay : 0.0,
 			onUpdate: options.onUpdate,
 			onStart: options.onStart,
 			onComplete: options.onComplete,
 			loopDelay: options.loopDelay != null ? options.loopDelay : 0.0,
 			ease: getTweenEaseByString(options.ease)
-		} : null;
+		};
 	}
 
 	public static function setVarInArray(instance:Dynamic, variable:String, value:Dynamic, allowMaps:Bool = false):Any
@@ -69,6 +79,7 @@ class LuaUtils
 			#end
 			return null;
 		}
+		deprecations.HaxeLibDeprecations.checkMember(instance, variable);
 
 		var legacyBar:Dynamic = getLegacyBarSprite(instance, variable);
 		if(legacyBar != null)
@@ -104,7 +115,6 @@ class LuaUtils
 
 		if(allowMaps && isMap(instance))
 		{
-			//trace(instance);
 			instance.set(variable, value);
 			return value;
 		}
@@ -120,6 +130,7 @@ class LuaUtils
 		try
 		{
 			Reflect.setProperty(instance, variable, value);
+			syncLegacyNoteStrumLine(instance, variable);
 			return value;
 		}
 		catch(e:Dynamic)
@@ -136,6 +147,12 @@ class LuaUtils
 	{
 		if(instance == null)
 			return null;
+		if (variable == 'setFilters')
+		{
+			var legacyMethod = deprecations.LegacyCamera.resolveMember(instance, variable);
+			if (legacyMethod != null) return legacyMethod;
+		}
+		deprecations.HaxeLibDeprecations.checkMember(instance, variable);
 
 		var legacyBar:Dynamic = getLegacyBarSprite(instance, variable);
 		if(legacyBar != null)
@@ -166,7 +183,6 @@ class LuaUtils
 
 		if(allowMaps && isMap(instance))
 		{
-			//trace(instance);
 			return instance.get(variable);
 		}
 
@@ -222,8 +238,8 @@ class LuaUtils
 		}
 
 		var settings:Map<String, Dynamic> = FlxG.save.data.modSettings.get(modName);
-		var path:String = haxe.io.Path.join([Paths.getModDirectory(modName), 'data', 'settings.json']);
-		if(FileSystem.exists(path))
+		var path:String = modName != null && modName.length > 0 ? Mods.resolveModPath(modName, 'data/settings.json') : null;
+		if(path != null && FileSystem.exists(path))
 		{
 			if(settings == null || !settings.exists(saveTag))
 			{
@@ -232,7 +248,7 @@ class LuaUtils
 				try
 				{
 					//FunkinLua.luaTrace('getModSetting: Trying to find default value for "$saveTag" in Mod: "$modName"');
-					var parsedJson:Dynamic = tjson.TJSON.parse(data);
+					var parsedJson:Dynamic = jsonmod.Json.parse(data);
 					for (i in 0...parsedJson.length)
 					{
 						var sub:Dynamic = parsedJson[i];
@@ -322,7 +338,6 @@ class LuaUtils
 				return false;
 		}*/
 
-		//trace(variable);
 		if(variable.exists != null && variable.keyValueIterator != null) return true;
 		return false;
 	}
@@ -340,8 +355,24 @@ class LuaUtils
 		if(setLegacyNoteSplashProperty(leArray, variable, value))
 			return value;
 		if(allowMaps && isMap(leArray)) leArray.set(variable, value);
-		else Reflect.setProperty(leArray, variable, value);
+		else
+		{
+			Reflect.setProperty(leArray, variable, value);
+			syncLegacyNoteStrumLine(leArray, variable);
+		}
 		return value;
+	}
+
+	static inline function syncLegacyNoteStrumLine(instance:Dynamic, variable:String):Void
+	{
+		if (variable != 'mustPress' || !Std.isOfType(instance, Note))
+			return;
+
+		var note:Note = cast instance;
+		// Old Psych scripts use `mustPress` as ownership. Preserve explicit
+		// additional strumlines, but keep the two classic lanes in sync.
+		if (note.strumLineIndex == 0 || note.strumLineIndex == 1)
+			note.strumLineIndex = note.mustPress ? 1 : 0;
 	}
 	public static function getGroupStuff(leArray:Dynamic, variable:String, ?allowMaps:Bool = false) {
 		var split:Array<String> = variable.split('.');
@@ -557,13 +588,49 @@ class LuaUtils
 		}
 	}
 
+	#if LUA_ALLOWED
+	static function isLegacyPlayStateContext(game:PlayState):Bool {
+		var context = getCurrentContext();
+		return context != null ? context.isPlayState() : MusicBeatState.getState() == game;
+	}
+	#end
+
+	public static function registerLegacyLuaSprite(tag:String, sprite:FlxSprite):Void {
+		#if LUA_ALLOWED
+		var game = PlayState.instance;
+		if (game != null && isLegacyPlayStateContext(game)) game.modchartSprites.set(tag, sprite);
+		#end
+	}
+
+	public static function registerLegacyLuaText(tag:String, text:FlxText):Void {
+		#if LUA_ALLOWED
+		var game = PlayState.instance;
+		if (game != null && isLegacyPlayStateContext(game)) game.modchartTexts.set(tag, text);
+		#end
+	}
+
+	public static function unregisterLegacyLuaObject(tag:String, object:Dynamic):Void {
+		#if LUA_ALLOWED
+		var game = PlayState.instance;
+		if (game == null || !isLegacyPlayStateContext(game)) return;
+		if (game.modchartSprites.get(tag) == object) game.modchartSprites.remove(tag);
+		if (game.modchartTexts.get(tag) == object) game.modchartTexts.remove(tag);
+		#end
+	}
+
 	public static function destroyObject(tag:String) {
+		#if (LUA_ALLOWED && VIDEOS_ALLOWED)
+		if(psychlua.VideoFunctions.destroyLuaVideoSprite(tag))
+			return;
+		#end
+
 		var variables = MusicBeatState.getVariables();
 		var obj:Dynamic = variables.get(tag);
 		if(obj == null || !Std.isOfType(obj, FlxBasic) || obj.destroy == null)
 			return;
 
 		LuaUtils.getTargetInstance().remove(obj, true);
+		unregisterLegacyLuaObject(tag, obj);
 		obj.destroy();
 		variables.remove(tag);
 	}

@@ -7,6 +7,7 @@
 
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000" />
+	<set name="LIME_WINDOWS_EMBEDDED_ICON" if="windows" />
 
 	<!-- NOTE TO SELF: DISABLE THIS IF ISSUES ARE FOUND -->
 	<haxedef name="LINC_LUA_RELATIVE_DYNAMIC_LIB"/> <!-- stable luas PUT AFTER FIRST LINE WITH APP NAME AND ETC -->
@@ -59,7 +60,6 @@
 
 	<set name="BUILD_DIR" value="export/debug" if="debug" />
 	<set name="BUILD_DIR" value="export/release" unless="debug" />
-	<set name="BUILD_DIR" value="export/opt_release" if="OPT_VER" />
 	<set name="BUILD_DIR" value="export/32bit" if="32bits" />
 
 	<classpath name="source" />
@@ -68,8 +68,7 @@
 
 	<!-- Assets -->
 	<assets path="assets/fonts" />
-	<assets path="assets/shared" unless="OPT_VER"/>
-	<assets path="assets/shared_opt" rename="assets/shared" if="OPT_VER"/>
+	<assets path="assets/shared"/>
 	<assets path="assets/embed" embed="true"/>
 	<assets path="assets/cursor" rename="assets/images/cursor"/>
 	<assets path="assets/videos" if="VIDEOS_ALLOWED"/>
@@ -84,8 +83,7 @@
 	</section>
 
 	<section if="BASE_GAME_FILES">
-		<assets path="assets/base_game" rename="assets" unless="OPT_VER"/>
-		<assets path="assets/base_game_opt" rename="assets" if="OPT_VER"/>
+		<assets path="assets/base_game" rename="assets"/>
 	</section>
 
 	<define name="CHECK_FOR_UPDATES" if="officialBuild"/>
@@ -107,10 +105,11 @@
 	<!-- _______________________________ Libraries ______________________________ -->
 
 	<haxelib name="lime" version="git"/>
+	<haxedef name="FLX_HEALTH" />
 	<haxelib name="flixel" version="git"/>
 	<haxelib name="flixel-addons" version="git"/>
-	<haxelib name="flixel-ui" version="2.6.5"/>
-	<haxelib name="tjson" version="1.4.0"/>
+	<haxelib name="away3d" version="git" if="desktop || mobile"/>
+	<haxelib name="jsonmod" version="1.2.0"/>
 	<haxelib name="moonchart" unless="mac | ios"/>
 	<haxelib name="grig.audio"/>
 	<haxelib name="funkin.vis"/>
@@ -121,7 +120,7 @@
 	<haxelib name="hxscript" version="git" if="HSCRIPT_ALLOWED"/>
 	<haxelib name="hxvlc" if="VIDEOS_ALLOWED"/>
 	<haxelib name="hxdiscord_rpc" if="DISCORD_ALLOWED"/>
-	<haxelib name="flxanimate"/>
+	<haxelib name="flxanimate" version="git"/>
 
 	<!-- Disable Discord IO Thread -->
 	<haxedef name="DISCORD_DISABLE_IO_THREAD" if="hxdiscord_rpc" />
@@ -132,7 +131,6 @@
 
 	<!-- Force C99 standard for macOS/iOS to fix zlib compilation with Xcode 16.4 -->
 	<haxedef name="HXCPP_CFLAGS" value="-std=c99 -Wno-error=deprecated-non-prototype -Wno-deprecated-declarations -Wno-unused-command-line-argument -Wno-macro-redefined" if="macos || ios" />
-	<haxeflag name="-D" value="no-deprecation-warnings"/>
 	<haxedef name="HXCPP_CFLAGS" value="-Wnull-arithmetic -Wtautological-pointer-compare -Wtrigraphs"/>
 
 
@@ -180,14 +178,12 @@
 
 	<!--Used for crash handler-->
 	<section if="cpp">
+		<haxedef name="HXCPP_GC_DYNAMIC_SIZE" unless="debug" />
 		<haxedef name="HXCPP_CHECK_POINTER" />
 		<haxedef name="HXCPP_STACK_LINE" />
 		<haxedef name="HXCPP_STACK_TRACE" />
 		<haxedef name="HXCPP_CATCH_SEGV" />
 	</section>
-
-	<!--Disable deprecated warnings-->
-	<haxedef name='no-deprecation-warnings' />
 
 	<!-- Haxe 4.3.0+: Enable pretty syntax errors and stuff. -->
 	<!-- pretty (haxeflixel default), indent, classic (haxe compiler default) -->
@@ -217,7 +213,7 @@
 
 	<!-- Enable all classes compilation for hscript -->
 	<haxeflag name="--macro" value="addMetadata('@:build(macros.PlusFlxMacro.buildFlxBasic())', 'flixel.FlxBasic')" />
-	<haxeflag name="--macro" value="addMetadata('@:build(macros.PlusFlxMacro.buildFlxSprite())', 'flixel.FlxSprite')" />
+	<haxeflag name="--macro" value="addMetadata('@:build(macros.PlusFlxMacro.buildFlxText())', 'flixel.text.FlxText')" />
 	<haxeflag name="--macro" value="addMetadata('@:build(macros.PlusFlxMacro.buildFlxPath())', 'flixel.path.FlxPath')" />
 	<haxeflag name="--macro" value="include('flixel', true, [ 'flixel.addons.editors.spine.*', 'flixel.addons.nape.*', 'flixel.addons.tile.FlxRayCastTilemap', 'flixel.system.macros.*' ])" />
 

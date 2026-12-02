@@ -67,6 +67,18 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 		addOption(option);
 		option.onChange = onChangeAutoPause;
 
+		var option:Option = new Option('Difficulty Source', 'Choose difficulties from the week JSON or the song chart files.',
+			'difficultySource', STRING, ['Charts', 'Week JSON'], 'difficulty_source');
+		addOption(option);
+
+		#if MODS_ALLOWED
+		var option:Option = new Option('Mod & Script Security',
+			'Optional protection that scans mod .lua/.hx scripts before they run.\nYou can still play normally and stay safer, but false positives may block some safe scripts.',
+			'modSecure', BOOL);
+		option.onChange = onChangeModSecurity;
+		addOption(option);
+		#end
+
 		#if windows
 		var option:Option = new Option('Windows GDI Effects',
 			'Allows Windows desktop GDI effects. Keep disabled unless you explicitly want mods to use them.', 'windowsGDIEffects', BOOL);
@@ -160,6 +172,15 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 	function onChangeAutoPause()
 		FlxG.autoPause = ClientPrefs.data.autoPause;
 
+	#if MODS_ALLOWED
+	function onChangeModSecurity()
+	{
+		ClientPrefs.saveSettings();
+		if (ClientPrefs.data.modSecure)
+			backend.ModSecurity.rescanAll();
+	}
+	#end
+
 	#if windows
 	function onChangeWindowsGDIEffects()
 	{
@@ -172,15 +193,6 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 	{
 		if (ClientPrefs.data.gameOverVibration)
 			lime.ui.Haptic.vibrate(0, 500);
-	}
-
-	function onChangeHitsoundVolume()
-	{
-		if (ClientPrefs.data.hitsoundVolume <= 0 || ClientPrefs.data.hitsoundType == 'none')
-			return;
-
-		var hitSoundString:String = ClientPrefs.data.hitsoundType;
-		FlxG.sound.play(Paths.sound('hitsounds/${hitSoundString.toLowerCase()}'), ClientPrefs.data.hitsoundVolume);
 	}
 }
 

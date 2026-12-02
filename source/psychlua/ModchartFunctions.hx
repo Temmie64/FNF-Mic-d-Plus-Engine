@@ -2,6 +2,11 @@ package psychlua;
 
 import modchart.Manager;
 import modchart.backend.core.ArrowData;
+import modchart.backend.core.ModifierOutput;
+import modchart.backend.core.VisualParameters;
+import modchart.backend.math.Vector3;
+import modchart.backend.util.ModchartUtil;
+import modchart.Config;
 import modchart.backend.standalone.Adapter;
 import modchart.engine.PlayField;
 import modchart.engine.modifiers.LuaModifier;
@@ -70,6 +75,8 @@ class ModchartFunctions
 		__luaArrowData.hitTime = arrowTime;
 		__luaArrowData.distance = arrowDiff;
 		__luaArrowData.sourceTime = Adapter.instance.getTimeFromArrow(strum);
+		__luaArrowData.strumTime = isTapArrow ? __luaArrowData.sourceTime : songPos;
+		__luaArrowData.sampleTime = __luaArrowData.strumTime;
 		__luaArrowData.lane = lane;
 		__luaArrowData.player = player;
 		__luaArrowData.hitten = Adapter.instance.arrowHit(strum);
@@ -83,6 +90,80 @@ class ModchartFunctions
 		__luaArrowPoint.set(output.pos.x - Manager.ARROW_SIZEDIV2, output.pos.y - Manager.ARROW_SIZEDIV2);
 		return __luaArrowPoint;
 	}
+
+	// Reused scratch storage for scripts attaching HUD elements to a projected strum.
+	static final __framePosition:Vector3 = new Vector3();
+	static final __frameProjected:Vector3 = new Vector3();
+	static final __frameVisuals:VisualParameters = {};
+	static final __frameOutput:ModifierOutput = {pos: __frameProjected, visuals: __frameVisuals};
+	static final __frameAxis:Vector3 = new Vector3();
+	static final __frameRotated:Vector3 = new Vector3();
+	static final __frameFieldRotated:Vector3 = new Vector3();
+	static final __frameSample:Vector3 = new Vector3();
+
+	/** Sample the projected position and local screen axes without per-frame allocations. */
+	@:keep public static function getRenderedStrumFrame(strum:FlxSprite, field:Int, result:Dynamic):Bool
+	{
+		if (strum == null || result == null || Manager.instance == null || Adapter.instance == null)
+			return false;
+		final fields = Manager.instance.playfields;
+		if (fields == null || field < 0 || field >= fields.length || fields[field] == null) return false;
+		final playfield = fields[field];
+		final player = Adapter.instance.getPlayerFromArrow(strum);
+		final lane = Adapter.instance.getLaneFromArrow(strum);
+		final songPos = Adapter.instance.getSongPosition();
+		final isTap = Adapter.instance.isTapNote(strum);
+		final sourceTime = Adapter.instance.getTimeFromArrow(strum);
+		final centered = FlxG.height * 0.25 * playfield.getPercent('centered2', player);
+		final hitTime = isTap ? sourceTime : songPos + centered;
+		__luaArrowData.hitTime = hitTime;
+		__luaArrowData.distance = hitTime - songPos + (isTap ? centered : 0);
+		__luaArrowData.sourceTime = sourceTime;
+		__luaArrowData.strumTime = isTap ? sourceTime : songPos;
+		__luaArrowData.sampleTime = __luaArrowData.strumTime;
+		__luaArrowData.lane = lane;
+		__luaArrowData.player = player;
+		__luaArrowData.hitten = Adapter.instance.arrowHit(strum);
+		__luaArrowData.isTapArrow = isTap;
+		__luaArrowData.isHoldBody = false;
+		__framePosition.setTo(Adapter.instance.getDefaultReceptorX(lane, player) + Manager.ARROW_SIZEDIV2,
+			Adapter.instance.getDefaultReceptorY(lane, player) + Manager.ARROW_SIZEDIV2, 0);
+		final output = playfield.getReceptorPathInto(__framePosition, __luaArrowData, __frameOutput, __frameProjected, __frameVisuals);
+		if (!Math.isFinite(output.pos.x) || !Math.isFinite(output.pos.y) || output.pos.z > 1e6) return false;
+		final centerX = output.pos.x, centerY = output.pos.y;
+		final vis = output.visuals;
+		var xx = 0.0, xy = 0.0, yx = 0.0, yy = 0.0;
+		for (axis in 0...2) {
+			__frameAxis.setTo(axis == 0 ? 100 : 0, axis == 1 ? 100 : 0, 0);
+			ModchartUtil.rotate3DVectorInto(__frameAxis, vis.angleX, vis.angleY, vis.angleZ + strum.angle, __frameRotated);
+			__frameRotated.x *= vis.scaleX;
+			__frameRotated.y *= vis.scaleY;
+			ModchartUtil.rotate3DVectorInto(__frameRotated, vis.fieldAngleX, vis.fieldAngleY, vis.fieldAngleZ, __frameFieldRotated);
+			final vx = __frameFieldRotated.x, vy = __frameFieldRotated.y;
+			__frameSample.setTo(output.rawX + vx * vis.planeXX + vy * vis.planeYX,
+				output.rawY + vx * vis.planeXY + vy * vis.planeYY,
+				output.rawZ + vx * vis.planeXZ + vy * vis.planeYZ + __frameFieldRotated.z * 0.001 * Config.Z_SCALE);
+			final projected = playfield.view.transformVector(__frameSample);
+			if (!Math.isFinite(projected.x) || !Math.isFinite(projected.y) || projected.z > 1e6) return false;
+			if (axis == 0) { xx = (projected.x - centerX) / 100; xy = (projected.y - centerY) / 100; }
+			else { yx = (projected.x - centerX) / 100; yy = (projected.y - centerY) / 100; }
+		}
+		final sx = Math.sqrt(xx * xx + xy * xy);
+		if (!Math.isFinite(sx) || sx < 0.01) return false;
+		final sy = (xx * yy - xy * yx) / sx;
+		if (!Math.isFinite(sy)) return false;
+		result.x = centerX - Manager.ARROW_SIZEDIV2;
+		result.y = centerY - Manager.ARROW_SIZEDIV2;
+		result.scaleX = Math.max(0.1, Math.min(4, sx));
+		result.scaleY = (sy < 0 ? -1 : 1) * Math.max(0.1, Math.min(4, Math.abs(sy)));
+		result.angle = Math.atan2(xy, xx) * 180 / Math.PI;
+		return true;
+	}
+
+	/** Create a reusable native follower for mod-provided popup groups. */
+	@:keep public static function createCombo3DFollower(group:flixel.group.FlxSpriteGroup,
+		receptors:flixel.group.FlxGroup.FlxTypedGroup<objects.StrumNote>, field:Int = 0):Combo3DFollower
+		return new Combo3DFollower(group, receptors, field);
 
 	public static function implement(funk:FunkinLua)
 	{
@@ -589,12 +670,20 @@ class ModchartFunctions
 			}
 		});
 
-		// PathModifier helpers (works for any modifier that extends PathModifier, e.g. arrowshape, luapath)
+		// Path helpers work with any PathModifier, such as arrowshape or path.
 		Lua_helper.add_callback(lua, "setModifierPath", function(modName:String, nodes:Array<Dynamic>, ?field:Dynamic = -1, ?lane:Int = -1)
 		{
 			if (Manager.instance == null)
 				return;
 			final parsed = parsePathNodes(nodes);
+			if (isNamedPlayfield(field))
+			{
+				final named = requireNamedPlayfield(field, 'setModifierPath');
+				if (named == null)
+					return;
+				setPath(named, modName, parsed, lane, 'setModifierPath');
+				return;
+			}
 			final fieldIndex = resolveFieldIndex(field, -1);
 
 			if (fieldIndex == -1)
@@ -620,34 +709,52 @@ class ModchartFunctions
 			if (pf == null)
 				return;
 
-			final mod = pf.modifiers.modifiers.get(modName.toLowerCase());
-			if (mod == null)
-			{
-				PlayState.instance.addTextToDebug(Language.getPhrase('errors.script_debug.psychlua_modchartfunctions.setmodifierpath_modifier_not_found_value', "setModifierPath: modifier not found: {1}", [modName]), 0xFFFF0000);
+			setPath(pf, modName, parsed, lane, 'setModifierPath');
+		});
+
+		Lua_helper.add_callback(lua, "setBezierPath", function(modName:String, start:Dynamic, controlA:Dynamic, controlB:Dynamic, finish:Dynamic,
+				?samples:Int = 24, ?field:Dynamic = -1, ?lane:Int = -1)
+		{
+			if (Manager.instance == null)
 				return;
-			}
-			if (!Std.isOfType(mod, PathModifier))
+
+			final points = parsePathNodes([start, controlA, controlB, finish]);
+			if (points.length != 4)
+				return;
+			if (isNamedPlayfield(field))
 			{
-				PlayState.instance.addTextToDebug(Language.getPhrase('errors.script_debug.psychlua_modchartfunctions.setmodifierpath_invalid_modifier', "setModifierPath: modifier is not a PathModifier: {1}", [modName]), 0xFFFF0000);
+				final named = requireNamedPlayfield(field, 'setBezierPath');
+				if (named != null)
+					setBezier(named, modName, points[0], points[1], points[2], points[3], samples, lane, 'setBezierPath');
 				return;
 			}
 
-			if (lane >= 0)
+			final fieldIndex = resolveFieldIndex(field, -1);
+			if (fieldIndex == -1)
 			{
-				// Set path for specific lane
-				cast(mod, PathModifier).loadPathForLane(parsed, lane);
+				for (pf in Manager.instance.playfields)
+					if (pf != null)
+						setBezier(pf, modName, points[0], points[1], points[2], points[3], samples, lane, 'setBezierPath', false);
+				return;
 			}
-			else
-			{
-				// Set global path (affects all lanes without specific paths)
-				cast(mod, PathModifier).loadPath(parsed);
-			}
+
+			final pf = resolvePlayfield(fieldIndex, 0, 'setBezierPath');
+			if (pf != null)
+				setBezier(pf, modName, points[0], points[1], points[2], points[3], samples, lane, 'setBezierPath');
 		});
+
 
 		Lua_helper.add_callback(lua, "setModifierPathOffset", function(modName:String, x:Float, y:Float, ?z:Float = 0, ?field:Dynamic = -1)
 		{
 			if (Manager.instance == null)
 				return;
+			if (isNamedPlayfield(field))
+			{
+				final named = requireNamedPlayfield(field, 'setModifierPathOffset');
+				if (named != null)
+					setPathOffset(named, modName, x, y, z, 'setModifierPathOffset');
+				return;
+			}
 
 			final fieldIndex = resolveFieldIndex(field, -1);
 			if (fieldIndex == -1)
@@ -668,20 +775,20 @@ class ModchartFunctions
 			if (pf == null)
 				return;
 
-			final mod = pf.modifiers.modifiers.get(modName.toLowerCase());
-			if (mod == null || !Std.isOfType(mod, PathModifier))
-			{
-				PlayState.instance.addTextToDebug(Language.getPhrase('errors.script_debug.psychlua_modchartfunctions.setmodifierpathoffset_missing_modifier', "setModifierPathOffset: PathModifier not found: {1}", [modName]), 0xFFFF0000);
-				return;
-			}
-
-			cast(mod, PathModifier).pathOffset.setTo(x, y, z);
+			setPathOffset(pf, modName, x, y, z, 'setModifierPathOffset');
 		});
 
 		Lua_helper.add_callback(lua, "setModifierPathBound", function(modName:String, bound:Float, ?field:Dynamic = -1)
 		{
 			if (Manager.instance == null)
 				return;
+			if (isNamedPlayfield(field))
+			{
+				final named = requireNamedPlayfield(field, 'setModifierPathBound');
+				if (named != null)
+					setPathBound(named, modName, bound, 'setModifierPathBound');
+				return;
+			}
 
 			final fieldIndex = resolveFieldIndex(field, -1);
 			if (fieldIndex == -1)
@@ -702,14 +809,7 @@ class ModchartFunctions
 			if (pf == null)
 				return;
 
-			final mod = pf.modifiers.modifiers.get(modName.toLowerCase());
-			if (mod == null || !Std.isOfType(mod, PathModifier))
-			{
-				PlayState.instance.addTextToDebug(Language.getPhrase('errors.script_debug.psychlua_modchartfunctions.setmodifierpathbound_missing_modifier', "setModifierPathBound: PathModifier not found: {1}", [modName]), 0xFFFF0000);
-				return;
-			}
-
-			cast(mod, PathModifier).setPathBound(bound);
+			setPathBound(pf, modName, bound, 'setModifierPathBound');
 		});
 
 		// Removes lane-specific overrides so the global path becomes authoritative
@@ -718,6 +818,13 @@ class ModchartFunctions
 		{
 			if (Manager.instance == null)
 				return;
+			if (isNamedPlayfield(field))
+			{
+				final named = requireNamedPlayfield(field, 'clearModifierLanePaths');
+				if (named != null)
+					clearPathLanes(named, modName);
+				return;
+			}
 
 			final fieldIndex = resolveFieldIndex(field, -1);
 			if (fieldIndex == -1)
@@ -1215,6 +1322,7 @@ class ModchartFunctions
 				return false;
 
 			playfield.addScriptedModifier(normalized, new LuaModifier(playfield, normalized, funk, options));
+			Manager.instance.requestRender();
 			return true;
 		}
 
@@ -1229,6 +1337,7 @@ class ModchartFunctions
 				playfield.addScriptedModifier(normalized, new LuaModifier(playfield, normalized, funk, options));
 				added = true;
 			}
+			if (added) Manager.instance.requestRender();
 			return added;
 		}
 
@@ -1237,6 +1346,7 @@ class ModchartFunctions
 			return false;
 
 		playfield.addScriptedModifier(normalized, new LuaModifier(playfield, normalized, funk, options));
+		Manager.instance.requestRender();
 		return true;
 	}
 
@@ -1522,6 +1632,85 @@ class ModchartFunctions
 				return false;
 		}
 		return true;
+	}
+
+	private static function setPath(playfield:PlayField, modName:String, nodes:Array<PathNode>, lane:Int, context:String,
+			reportMissing:Bool = true):Bool
+	{
+		if (playfield == null || modName == null)
+			return false;
+
+		final mod = playfield.modifiers.modifiers.get(modName.toLowerCase());
+		if (mod == null || !Std.isOfType(mod, PathModifier))
+		{
+			if (reportMissing && PlayState.instance != null)
+				PlayState.instance.addTextToDebug(context + ': PathModifier not found: ' + modName, 0xFFFF0000);
+			return false;
+		}
+
+		final pathModifier:PathModifier = cast mod;
+		if (lane >= 0)
+			pathModifier.loadPathForLane(nodes, lane);
+		else
+			pathModifier.loadPath(nodes);
+		return true;
+	}
+
+	private static function setPathOffset(playfield:PlayField, modName:String, x:Float, y:Float, z:Float, context:String):Bool
+	{
+		if (playfield == null || modName == null)
+			return false;
+		final mod = playfield.modifiers.modifiers.get(modName.toLowerCase());
+		if (mod == null || !Std.isOfType(mod, PathModifier))
+		{
+			if (PlayState.instance != null)
+				PlayState.instance.addTextToDebug(context + ': PathModifier not found: ' + modName, 0xFFFF0000);
+			return false;
+		}
+		cast(mod, PathModifier).pathOffset.setTo(x, y, z);
+		return true;
+	}
+
+	private static function setBezier(playfield:PlayField, modName:String, start:PathNode, controlA:PathNode, controlB:PathNode, finish:PathNode,
+			samples:Int, lane:Int, context:String, reportMissing:Bool = true):Bool
+	{
+		if (playfield == null || modName == null)
+			return false;
+		final mod = playfield.modifiers.modifiers.get(modName.toLowerCase());
+		if (mod == null || !Std.isOfType(mod, PathModifier))
+		{
+			if (reportMissing && PlayState.instance != null)
+				PlayState.instance.addTextToDebug(context + ': PathModifier not found: ' + modName, 0xFFFF0000);
+			return false;
+		}
+		final path:PathModifier = cast mod;
+		return lane >= 0
+			? path.loadBezierForLane(start, controlA, controlB, finish, samples, lane)
+			: path.loadBezier(start, controlA, controlB, finish, samples);
+	}
+
+	private static function setPathBound(playfield:PlayField, modName:String, bound:Float, context:String):Bool
+	{
+		if (playfield == null || modName == null)
+			return false;
+		final mod = playfield.modifiers.modifiers.get(modName.toLowerCase());
+		if (mod == null || !Std.isOfType(mod, PathModifier))
+		{
+			if (PlayState.instance != null)
+				PlayState.instance.addTextToDebug(context + ': PathModifier not found: ' + modName, 0xFFFF0000);
+			return false;
+		}
+		cast(mod, PathModifier).setPathBound(bound);
+		return true;
+	}
+
+	private static function clearPathLanes(playfield:PlayField, modName:String):Void
+	{
+		if (playfield == null || modName == null)
+			return;
+		final mod = playfield.modifiers.modifiers.get(modName.toLowerCase());
+		if (mod != null && Std.isOfType(mod, PathModifier))
+			cast(mod, PathModifier).clearLanePaths();
 	}
 
 	private static function parsePathNodes(nodes:Array<Dynamic>):Array<PathNode>

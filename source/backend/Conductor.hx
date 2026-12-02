@@ -143,9 +143,16 @@ class Conductor
 			totalPos += ((60 / curBPM) * 1000 / 4) * deltaSteps;
 		}
 
-		// Process BPM change events.
+		// Process timed BPM events after section changes so each event's step
+		// position includes any earlier BPM event in the same song.
+		bpmChangeMap.sort(function(a, b)
+		{
+			return a.songTime < b.songTime ? -1 : (a.songTime > b.songTime ? 1 : 0);
+		});
+
 		if (song.events != null)
 		{
+			var timedBPMChanges:Array<{songTime:Float, bpm:Float}> = [];
 			for (event in song.events)
 			{
 				if (event != null && event.length >= 2)
@@ -159,69 +166,56 @@ class Conductor
 						{
 							if (subEvent != null && subEvent.length >= 2)
 							{
-								var eventName:String = subEvent[0];
-								var eventValue:String = subEvent[1];
+								var eventName:String = Std.string(subEvent[0]);
 
 								if (eventName == 'Change BPM')
 								{
-									var newBPM:Float = Std.parseFloat(eventValue);
+									var newBPM:Float = Std.parseFloat(Std.string(subEvent[1]));
 									if (!Math.isNaN(newBPM) && newBPM > 0)
-									{
-										// Calcular stepTime basado en el BPM actual hasta este punto
-										// Necesitamos calcular manualmente ya que bpmChangeMap aún se está construyendo
-										var stepTime:Int = 0;
-										var currentTime:Float = 0;
-										var currentBPM:Float = song.bpm;
-										var currentSteps:Int = 0;
-
-										// Primero procesar las secciones hasta este punto de tiempo
-										for (i in 0...song.notes.length)
-										{
-											var deltaSteps:Int = Math.round(getSectionBeats(song, i) * 4);
-											var sectionDuration:Float = ((60 / currentBPM) * 1000 / 4) * deltaSteps;
-
-											if (currentTime + sectionDuration > eventTime)
-											{
-												// El evento está en esta sección
-												var timeInSection:Float = eventTime - currentTime;
-												var stepsInSection:Int = Math.round((timeInSection / 1000) * (currentBPM / 60) * 4);
-												stepTime = currentSteps + stepsInSection;
-												break;
-											}
-
-											currentTime += sectionDuration;
-											currentSteps += deltaSteps;
-
-											// Actualizar BPM si la sección lo cambia
-											if (song.notes[i].changeBPM && song.notes[i].bpm != currentBPM)
-											{
-												currentBPM = song.notes[i].bpm;
-											}
-										}
-
-										var bpmEvent:BPMChangeEvent = {
-											stepTime: stepTime,
-											songTime: eventTime,
-											bpm: newBPM,
-											stepCrochet: calculateCrochet(newBPM) / 4
-										};
-										bpmChangeMap.push(bpmEvent);
-										trace('Added BPM change from event: ' + newBPM + ' at ' + eventTime + 'ms (step ' + stepTime + ')');
-									}
+										timedBPMChanges.push({songTime: eventTime, bpm: newBPM});
 								}
 							}
+
 						}
 					}
 				}
 			}
 
-			// Ordenar el mapa por tiempo de canción
-			bpmChangeMap.sort(function(a, b)
+			timedBPMChanges.sort(function(a, b)
 			{
 				return a.songTime < b.songTime ? -1 : (a.songTime > b.songTime ? 1 : 0);
 			});
-		}
 
+			for (change in timedBPMChanges)
+			{
+				var lastChange:BPMChangeEvent = {
+					stepTime: 0,
+					songTime: 0,
+					bpm: song.bpm,
+					stepCrochet: calculateCrochet(song.bpm) / 4
+				};
+				for (existing in bpmChangeMap)
+				{
+					if (existing.songTime <= change.songTime)
+						lastChange = existing;
+					else
+						break;
+				}
+
+				var stepTime:Int = lastChange.stepTime + Math.round((change.songTime - lastChange.songTime) / lastChange.stepCrochet);
+				bpmChangeMap.push({
+					stepTime: stepTime,
+					songTime: change.songTime,
+					bpm: change.bpm,
+					stepCrochet: calculateCrochet(change.bpm) / 4
+				});
+				bpmChangeMap.sort(function(a, b)
+				{
+					return a.songTime < b.songTime ? -1 : (a.songTime > b.songTime ? 1 : 0);
+				});
+				trace('Added BPM change from event: ' + change.bpm + ' at ' + change.songTime + 'ms (step ' + stepTime + ')');
+			}
+		}
 		trace("new BPM map BUDDY " + bpmChangeMap);
 	}
 

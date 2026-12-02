@@ -18,7 +18,7 @@ class PsychUICheckBox extends FlxSpriteGroup {
 		boxGraphic();
 		add(box);
 
-		text = new FlxText(box.width + 4, 0, textWid, label);
+		text = new EditorText(box.width + 4, 0, textWid, label);
 		text.y += box.height / 2 - text.height / 2;
 		add(text);
 
@@ -39,7 +39,7 @@ class PsychUICheckBox extends FlxSpriteGroup {
 
 		if (FlxG.mouse.justPressed) {
 			var screenPos:FlxPoint = getScreenPosition(null, camera);
-			var mousePos:FlxPoint = FlxG.mouse.getPositionInCameraView(camera);
+			var mousePos:FlxPoint = FlxG.mouse.getViewPosition(camera);
 			if ((mousePos.x >= screenPos.x && mousePos.x < screenPos.x + width)
 				&& (mousePos.y >= screenPos.y && mousePos.y < screenPos.y + height)) {
 				checked = !checked;

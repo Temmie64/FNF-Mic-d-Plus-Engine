@@ -1,17 +1,17 @@
 package states.editors;
 
+import backend.ui.EditorText;
+
 import backend.WeekData;
 import objects.Character;
-import states.MainMenuState;
+import states.MainMenuStateSelector;
 import states.FreeplayState;
 import mobile.input.TouchScrollHandler;
 
 class MasterEditorMenu extends MusicBeatState
 {
-	// ← CAMBIO: Usar índices en lugar de strings traducidos
 	var options:Array<String> = [];
 
-	// ← NUEVO: Array con las claves de traducción
 	var optionKeys:Array<String> = [
 		'chart_editor',
 		'character_editor',
@@ -40,7 +40,6 @@ class MasterEditorMenu extends MusicBeatState
 		DiscordClient.changePresence(Language.getPhrase('editors.master.presence', 'Editors Main Menu'), null);
 		#end
 
-		// ← NUEVO: Construir array de opciones traducidas
 		buildOptions();
 
 		var bg:FlxSprite = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
@@ -60,7 +59,7 @@ class MasterEditorMenu extends MusicBeatState
 			leText.snapToPosition();
 		}
 
-		disabledTxt = new FlxText(90, 0, FlxG.width - 180,
+		disabledTxt = new EditorText(90, 0, FlxG.width - 180,
 			Language.getPhrase('editors.master.note_rgb_disabled', Language.getPhrase('note_rgb_disabled_editor', 'Note RGB is disabled!!!')), 24);
 		disabledTxt.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		disabledTxt.borderSize = 2;
@@ -73,7 +72,7 @@ class MasterEditorMenu extends MusicBeatState
 		textBG.alpha = 0.6;
 		add(textBG);
 
-		directoryTxt = new FlxText(textBG.x, textBG.y + 4, FlxG.width, '', 32);
+		directoryTxt = new EditorText(textBG.x, textBG.y + 4, FlxG.width, '', 32);
 		directoryTxt.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, CENTER);
 		directoryTxt.scrollFactor.set();
 		add(directoryTxt);
@@ -94,14 +93,10 @@ class MasterEditorMenu extends MusicBeatState
 
 		super.create();
 
-		// MusicBeatState.create() initializes/resets the Psych camera. Attach the
-		// touchpad afterwards so TouchButton never retains the pre-reset camera.
-		// Expose the existing loaded-mod selector on touch devices too.
-		addTouchPad('LEFT_RIGHT', 'B');
+		addTouchPad('LEFT_FULL', 'A_B');
 		addTouchPadCamera();
 	}
 
-	// ← NUEVO: Función para construir opciones traducidas
 	function buildOptions():Void
 	{
 		options = [
@@ -120,8 +115,6 @@ class MasterEditorMenu extends MusicBeatState
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
-		if (grpTexts != null && touchHandler.update(true, true, getTouchOptionAt, onTouchOption, function(direction:Int) changeSelection(direction)))
-			return;
 		if (FlxG.mouse.wheel != 0)
 			changeSelection(-FlxG.mouse.wheel);
 		if (controls.UI_UP_P || (touchPad != null && touchPad.buttonUp.justPressed))
@@ -145,12 +138,11 @@ class MasterEditorMenu extends MusicBeatState
 
 		if (controls.BACK || (touchPad != null && touchPad.buttonB.justPressed) #if android || FlxG.android.justReleased.BACK #end)
 		{
-			MusicBeatState.switchState(new MainMenuState());
+			MusicBeatState.switchState(MainMenuStateSelector.create());
 		}
 
 		if (controls.ACCEPT || (touchPad != null && touchPad.buttonA.justPressed))
 		{
-			// ← SOLUCION: Usar índice en lugar de string traducido
 			if (!canSelect(curSelected))
 			{
 				FlxG.sound.play(Paths.sound('cancelMenu'), 0.4);
@@ -166,17 +158,17 @@ class MasterEditorMenu extends MusicBeatState
 				case 2: // Stage Editor
 					LoadingState.loadAndSwitchState(new StageEditorState());
 				case 3: // Week Editor
-					MusicBeatState.switchState(new WeekEditorState());
+					MusicBeatState.switchStateFactory(() -> new WeekEditorState(), WeekEditorState);
 				case 4: // Menu Character Editor
-					MusicBeatState.switchState(new MenuCharacterEditorState());
+					MusicBeatState.switchStateFactory(() -> new MenuCharacterEditorState(), MenuCharacterEditorState);
 				case 5: // Dialogue Editor
 					LoadingState.loadAndSwitchState(new DialogueEditorState(), false);
 				case 6: // Dialogue Portrait Editor
 					LoadingState.loadAndSwitchState(new DialogueCharacterEditorState(), false);
 				case 7: // Note Splash Editor
-					MusicBeatState.switchState(new NoteSplashEditorState());
+					MusicBeatState.switchStateFactory(() -> new NoteSplashEditorState(), NoteSplashEditorState);
 				case 8: // Modchart Editor
-					MusicBeatState.switchState(new ModchartEditorState());
+					MusicBeatState.switchStateFactory(() -> new ModchartEditorState(), ModchartEditorState);
 			}
 			FlxG.sound.music.volume = 0;
 			FreeplayState.destroyFreeplayVocals();
@@ -226,7 +218,8 @@ class MasterEditorMenu extends MusicBeatState
 		if (grpTexts == null)
 			return TouchScrollHandler.NO_TARGET;
 		for (index => item in grpTexts.members)
-			if (item != null && x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height)
+			if (item != null && x >= 0 && x <= FlxG.width
+				&& y >= item.y - 18 && y <= item.y + Math.max(item.height, 68) + 18)
 				return index;
 		return TouchScrollHandler.NO_TARGET;
 	}
@@ -246,12 +239,12 @@ class MasterEditorMenu extends MusicBeatState
 			case 0: LoadingState.loadAndSwitchState(new ChartingState(), false);
 			case 1: LoadingState.loadAndSwitchState(new CharacterEditorState(Character.DEFAULT_CHARACTER, false));
 			case 2: LoadingState.loadAndSwitchState(new StageEditorState());
-			case 3: MusicBeatState.switchState(new WeekEditorState());
-			case 4: MusicBeatState.switchState(new MenuCharacterEditorState());
+			case 3: MusicBeatState.switchStateFactory(() -> new WeekEditorState(), WeekEditorState);
+			case 4: MusicBeatState.switchStateFactory(() -> new MenuCharacterEditorState(), MenuCharacterEditorState);
 			case 5: LoadingState.loadAndSwitchState(new DialogueEditorState(), false);
 			case 6: LoadingState.loadAndSwitchState(new DialogueCharacterEditorState(), false);
-			case 7: MusicBeatState.switchState(new NoteSplashEditorState());
-			case 8: MusicBeatState.switchState(new ModchartEditorState());
+			case 7: MusicBeatState.switchStateFactory(() -> new NoteSplashEditorState(), NoteSplashEditorState);
+			case 8: MusicBeatState.switchStateFactory(() -> new ModchartEditorState(), ModchartEditorState);
 		}
 		FlxG.sound.music.volume = 0;
 		FreeplayState.destroyFreeplayVocals();
@@ -273,12 +266,14 @@ class MasterEditorMenu extends MusicBeatState
 			curDirectory = 0;
 
 		WeekData.setDirectoryFromWeek();
+		Mods.currentModDirectory = directories[curDirectory] != null ? directories[curDirectory] : '';
+		Mods.editorModDirectory = Mods.currentModDirectory;
+		Mods.pushGlobalMods();
 		if (directories[curDirectory] == null || directories[curDirectory].length < 1)
 			directoryTxt.text = Language.getPhrase('editors.master.no_mod_directory',
 				Language.getPhrase('no_mod_directory_loaded', '< No Mod Directory Loaded >'));
 		else
 		{
-			Mods.currentModDirectory = directories[curDirectory];
 			directoryTxt.text = Language.getPhrase('editors.master.loaded_mod_directory',
 				Language.getPhrase('loaded_mod_directory', '< Loaded Mod Directory: {1} >'), [Mods.currentModDirectory]);
 		}
@@ -286,3 +281,4 @@ class MasterEditorMenu extends MusicBeatState
 	}
 	#end
 }
+

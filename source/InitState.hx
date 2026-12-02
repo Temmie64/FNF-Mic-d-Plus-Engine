@@ -9,6 +9,10 @@ import backend.CoolUtil;
 import states.FlashingState;
 import states.TitleState;
 import backend.native.NativeBackend;
+import flixel.FlxSprite;
+import flixel.text.FlxText;
+import flixel.util.FlxColor;
+import flixel.util.FlxTimer;
 
 /**
  * InitialState - Decides which state to start with.
@@ -16,32 +20,100 @@ import backend.native.NativeBackend;
  */
 class InitialState extends MusicBeatState
 {
+	var startupFill:FlxSprite;
+	var startupLabel:FlxText;
+	var startupStep:Int = 0;
+	static inline final STARTUP_STEPS:Int = 3;
+
 	override function create()
 	{
+		super.create();
+		createStartupScreen();
+		// Let OpenFL present this first frame before work such as preferences,
+		// language files and enabled mods begins on the main thread.
+		new FlxTimer().start(0.01, function(_) loadStartupRuntime());
+	}
+
+	function createStartupScreen():Void
+	{
+		var background = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF151022);
+		add(background);
+
+		var panelWidth:Int = Std.int(Math.min(640, FlxG.width - 64));
+		var panelX:Float = (FlxG.width - panelWidth) * 0.5;
+		var panelY:Float = FlxG.height * 0.58;
+		var title = new FlxText(panelX, panelY - 58, panelWidth, 'PLUS ENGINE', 28);
+		title.setFormat(Paths.font('vcr.ttf'), 28, FlxColor.WHITE, CENTER);
+		add(title);
+
+		startupLabel = new FlxText(panelX, panelY - 22, panelWidth, '', 16);
+		startupLabel.setFormat(Paths.font('vcr.ttf'), 16, 0xFFD9D2F0, CENTER);
+		add(startupLabel);
+
+		var barBack = new FlxSprite(panelX, panelY + 12).makeGraphic(panelWidth, 16, 0xFF34284B);
+		add(barBack);
+		startupFill = new FlxSprite(panelX + 2, panelY + 14).makeGraphic(panelWidth - 4, 12, 0xFF8F55DF);
+		startupFill.origin.set(0, 0);
+		add(startupFill);
+		setStartupProgress('Preparing engine...', 0);
+	}
+
+	function setStartupProgress(label:String, step:Int):Void
+	{
+		startupStep = step;
+		if (startupLabel != null)
+			startupLabel.text = label;
+		if (startupFill != null)
+		{
+			startupFill.scale.x = Math.max(0.015, startupStep / STARTUP_STEPS);
+			startupFill.updateHitbox();
+		}
+	}
+
+	function loadStartupRuntime():Void
+	{
+		setStartupProgress('Loading preferences and language...', 1);
 		#if HSCRIPT_ALLOWED
 		backend.CustomFadeTransition.initCustomTransitionScript();
 		#end
-
-		super.create();
 		NativeBackend.init();
 
 		ClientPrefs.loadPrefs();
+		#if mobile
+		mobile.backend.MobileScaleMode.refreshAfterFocus();
+		Main.positionDebugOverlays();
+		#end
+		backend.WindowMode.applyRenderResolution();
 		Highscore.load();
 		Language.reloadPhrases();
 		MobileData.init();
-		#if (debug && sys)
+		#if ((debug || modchart_test) && sys)
+		if (Sys.args().indexOf('--mods-v2-self-test') != -1)
+		{
+			try { tests.ModStructureChecks.run(); sys.io.File.saveContent('mods-v2-checks.txt', 'PASS: manifest versioning and legacy/v2 path resolution.'); Sys.exit(0); }
+			catch (error:Dynamic) { sys.io.File.saveContent('mods-v2-checks.txt', 'FAIL: ' + error + '\n' + haxe.CallStack.toString(haxe.CallStack.exceptionStack())); Sys.exit(1); }
+			return;
+		}
 		if (Sys.args().indexOf('--modchart-self-test') != -1)
 		{
 			try { tests.ModchartEditorChecks.run(); sys.io.File.saveContent('modchart-checks.txt', 'PASS: chart plans, 21001 dense notes, Lua/scene roundtrips, negative beats, localization, instruction limit, Manager forward/backward seek.' + tests.ModchartEditorChecks.report); Sys.exit(0); }
 			catch (error:Dynamic) { sys.io.File.saveContent('modchart-checks.txt', 'FAIL at ' + tests.ModchartEditorChecks.report + ': ' + error + '\n' + haxe.CallStack.toString(haxe.CallStack.exceptionStack())); Sys.exit(1); }
 			return;
 		}
+		#end
+		#if (debug && sys)
 		if (Sys.args().indexOf('--modchart-editor') != -1)
 		{
-			MusicBeatState.switchState(new states.editors.ModchartEditorState());
+			MusicBeatState.switchStateFactory(() -> new states.editors.ModchartEditorState(), states.editors.ModchartEditorState);
 			return;
 		}
 		#end
+		new FlxTimer().start(0.01, function(_) resolveStartupDestination());
+	}
+
+	function resolveStartupDestination():Void
+	{
+		setStartupProgress('Loading enabled mods...', 2);
 
 		#if DENSE_CHART_TEST
 		Mods.currentModDirectory = 'NewFall Tracks with chart';
@@ -79,22 +151,21 @@ class InitialState extends MusicBeatState
 				return;
 			}
 			trace("Scriptable = null!");
+			scripting.ScriptedStates.clearLaunchedModContext();
 		}
 		else if (Mods.launchedMod != null && Mods.launchedMod.length > 0)
 		{
-			FlxG.save.data.launchedMod = null;
-			FlxG.save.flush();
-			Mods.launchedMod = null;
-			Mods.loadTopMod();
-			Mods.resetWindowBrand();
+			scripting.ScriptedStates.clearLaunchedModContext();
 		}
 		else
 			Mods.loadTopMod();
-		MusicBeatState.switchState(new TitleState());
+		setStartupProgress('Starting game...', 3);
+		MusicBeatState.switchStateFactory(() -> new TitleState(), TitleState);
 		#else
 		trace("meh, hardcoded");
 		Mods.loadTopMod();
-		MusicBeatState.switchState(new TitleState());
+		setStartupProgress('Starting game...', 3);
+		MusicBeatState.switchStateFactory(() -> new TitleState(), TitleState);
 		#end
 	}
 }

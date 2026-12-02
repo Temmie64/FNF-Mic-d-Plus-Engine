@@ -7,6 +7,14 @@ class LegacySettingsSubState extends BaseOptionsMenu
 		title = Language.getPhrase('options.menus.legacy.title', Language.getPhrase('legacy_menu', 'Legacy Settings'));
 		rpcTitle = Language.getPhrase('options.menus.legacy.presence', 'Legacy Settings Menu');
 
+		var option:Option = new Option('FPS Rainbow Color', 'Cycles the FPS counter through rainbow colors.', 'fpsRainbowColor', BOOL);
+		option.onChange = function() { if (ClientPrefs.data.fpsRainbowColor) ClientPrefs.data.fpsInterpolateColor = false; };
+		addOption(option);
+
+		var option:Option = new Option('FPS Interpolate Color', 'Colors the FPS counter green, orange or red based on performance.', 'fpsInterpolateColor', BOOL);
+		option.onChange = function() { if (ClientPrefs.data.fpsInterpolateColor) ClientPrefs.data.fpsRainbowColor = false; };
+		addOption(option);
+
 		var option:Option = new Option('Use Psych Score Text', 'If checked, keeps the original Psych Engine score text format during gameplay.',
 			'psychScoreText', BOOL);
 		addOption(option);
@@ -19,39 +27,32 @@ class LegacySettingsSubState extends BaseOptionsMenu
 		    'stickerTransition', BOOL);
 		addOption(option);
 
-		var option:Option = new Option('Options Menu Style', 'Changes the Options menus between Plus cards and Psych classic.', 'optionsMenuStyle',
-			STRING, ['Plus', 'Psych']);
-		addOption(option);
-
-		var option:Option = new Option('UI Style', 'Changes which UI style is shown during gameplay.', 'uiStyle',
-			STRING, ["Mic'd Up", 'Psych']);
-		addOption(option);
-
         #if (cpp && windows)
 		var option:Option = new Option('Instant Window Close', 'If checked, closing the game exits instantly instead of fading the window out.',
 			'instantWindowClose', BOOL);
 		addOption(option);
 		#end
 
-		var option:Option = new Option('Use Psych Freeplay', 'If checked, uses the classic Psych Engine Freeplay state instead of the PlusEngine Freeplay.',
-			'usePsychFreeplay', BOOL);
+		var option:Option = new Option('Main Menu Style', 'Selects the standard layout or the Plus layout. Plus is opt-in.',
+			'mainMenuStyle', STRING, ['Normal', 'Plus']);
+		addOption(option);
+
+		var option:Option = new Option('Freeplay Menu Style', 'Selects the classic Freeplay or the Plus layout. Plus is opt-in.',
+			'freeplayMenuStyle', STRING, ['Normal', 'Plus']);
+		addOption(option);
+
+		var option:Option = new Option('Options Menu Style', 'Choose the Psych or Kade style for the options menu.',
+			'optionsMenuStyle', STRING, ['Psych', 'Kade']);
+		addOption(option);
+
+		var option:Option = new Option('UI Style', 'Changes which UI style is shown during gameplay.', 'uiStyle',
+			STRING, ["Mic'd Up", 'Psych']);
 		addOption(option);
 
 		var option:Option = new Option('Script Deprecation Warnings',
 			'If checked, deprecated Lua/HScript compatibility APIs will print warnings to the debug console. Disable to silence noisy mods.',
 			'scriptWarns', BOOL);
 		addOption(option);
-
-		#if MODS_ALLOWED
-		var option:Option = new Option('Mod Security',
-			'If checked, scans mod Lua/HScript and skips scripts from mods with untrusted sensitive APIs.', 'modSecure', BOOL);
-		option.onChange = function()
-		{
-			ClientPrefs.saveSettings();
-			backend.ModSecurity.rescanAll();
-		};
-		addOption(option);
-		#end
 
 		var option:Option = new Option('Drag Character',
 			'If checked, holding a character with mouse/touch screen will move the position, just like in Codename Engine.', 'cneStyleDragCharacter', BOOL);
@@ -76,3 +77,4 @@ class LegacySettingsSubState extends BaseOptionsMenu
 		super();
 	}
 }
+

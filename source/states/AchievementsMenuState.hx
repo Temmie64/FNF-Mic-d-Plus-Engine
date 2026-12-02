@@ -128,7 +128,7 @@ class AchievementsMenuState extends MusicBeatState
 
 		_changeSelection();
 
-		addTouchPad('NONE', 'B_C');
+		addTouchPad('LEFT_FULL', 'A_B_C');
 		addTouchPadCamera();
 
 		super.create();
@@ -141,7 +141,7 @@ class AchievementsMenuState extends MusicBeatState
 	{
 		super.closeSubState();
 		removeTouchPad();
-		addTouchPad('NONE', 'B_C');
+		addTouchPad('LEFT_FULL', 'A_B_C');
 		addTouchPadCamera();
 	}
 
@@ -170,9 +170,6 @@ class AchievementsMenuState extends MusicBeatState
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
-		if (!goingBack && touchHandler.update(true, true, getTouchAchievementAt, onTouchAchievement, changeTouchRow))
-			return;
-
 		if (!goingBack && options.length > 1)
 		{
 			var add:Int = 0;
@@ -213,18 +210,15 @@ class AchievementsMenuState extends MusicBeatState
 				{
 					var diff:Int = curSelected - (Math.floor(curSelected / MAX_PER_ROW) * MAX_PER_ROW);
 					curSelected += add * MAX_PER_ROW;
-					// trace('Before correction: $curSelected');
 					if (curSelected < 0)
 					{
 						curSelected += Math.ceil(options.length / MAX_PER_ROW) * MAX_PER_ROW;
 						if (curSelected >= options.length)
 							curSelected -= MAX_PER_ROW;
-						// trace('Pass 1: $curSelected');
 					}
 					if (curSelected >= options.length)
 					{
 						curSelected = diff;
-						// trace('Pass 2: $curSelected');
 					}
 
 					_changeSelection();
@@ -243,7 +237,7 @@ class AchievementsMenuState extends MusicBeatState
 		if (controls.BACK || (touchPad != null && touchPad.buttonB.justPressed))
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'));
-			MusicBeatState.switchState(backend.ScriptableState.tryCreate('MainMenuState', new MainMenuState()));
+			MusicBeatState.switchState(MainMenuStateSelector.create());
 			goingBack = true;
 		}
 	}
@@ -253,7 +247,10 @@ class AchievementsMenuState extends MusicBeatState
 	function getTouchAchievementAt(x:Float, y:Float):Int
 	{
 		for (index => item in grpOptions.members)
-			if (item != null && x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height)
+			// Touch coordinates are screen-space while the achievement grid follows
+			// the camera vertically.
+			if (item != null && x >= item.x && x <= item.x + item.width
+				&& y >= item.y - FlxG.camera.scroll.y && y <= item.y - FlxG.camera.scroll.y + item.height)
 				return index;
 		return TouchScrollHandler.NO_TARGET;
 	}
@@ -375,22 +372,12 @@ class ResetAchievementSubstate extends MusicBeatSubstate
 		add(noText);
 		updateOptions();
 
-		// YES/NO is handled by direct taps and swipes; Back is the only button.
-		addTouchPad('NONE', 'B');
+		addTouchPad('LEFT_RIGHT', 'A_B');
 		addTouchPadCamera();
 	}
 
 	override function update(elapsed:Float)
 	{
-		var touchAccept:Bool = false;
-		touchHandler.update(true, true, getTouchChoiceAt, function(index:Int, x:Float, y:Float)
-		{
-			if ((index == 0) == onYes)
-				touchAccept = true;
-			else
-				setChoice(index == 0);
-		}, function(direction:Int) setChoice(!onYes));
-
 		if (controls.BACK || (touchPad != null && touchPad.buttonB.justPressed))
 		{
 			close();
@@ -404,7 +391,7 @@ class ResetAchievementSubstate extends MusicBeatSubstate
 		if (controls.UI_LEFT_P || controls.UI_RIGHT_P)
 			setChoice(!onYes);
 
-		if (controls.ACCEPT || touchAccept)
+		if (controls.ACCEPT)
 		{
 			if (onYes)
 			{
@@ -473,3 +460,4 @@ class ResetAchievementSubstate extends MusicBeatSubstate
 	}
 }
 #end
+

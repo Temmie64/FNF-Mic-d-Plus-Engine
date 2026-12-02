@@ -1,6 +1,9 @@
 #if LUA_ALLOWED
 package psychlua.backend;
 
+import backend.AssetLoader;
+import backend.Language;
+import backend.Mods;
 import backend.WeekData;
 import backend.Highscore;
 import backend.Song;
@@ -19,6 +22,7 @@ import substates.PauseSubState;
 import substates.GameOverSubstate;
 import psychlua.backend.LuaUtils;
 import psychlua.backend.LuaUtils.LuaTweenOptions;
+import modchart.Manager;
 #if HSCRIPT_ALLOWED
 import psychlua.backend.HScript;
 #end
@@ -41,7 +45,6 @@ class FunkinLua
 	public var autoCallOnCreate:Bool = true;
 	var hookCache:Map<String, Bool> = new Map();
 
-	// Contador de errores de Lua para estadísticas
 	public static var lua_Errors:Int = 0;
 
 	#if HSCRIPT_ALLOWED
@@ -59,8 +62,6 @@ class FunkinLua
 		LuaL.openlibs(lua);
 		scriptsByState.push(this);
 
-		// trace('Lua version: ' + Lua.version());
-		// trace("LuaJIT version: " + Lua.versionJIT());
 
 		// LuaL.dostring(lua, CLENSE);
 
@@ -144,9 +145,9 @@ class FunkinLua
 		set('isStoryMode', PlayState.isStoryMode);
 		set('difficulty', PlayState.storyDifficulty);
 
-		set('difficultyName', Difficulty.getString(false));
+		set('difficultyName', Difficulty.getString(null, false));
 		set('difficultyPath', Difficulty.getFilePath());
-		set('difficultyNameTranslation', Difficulty.getString(true));
+		set('difficultyNameTranslation', Difficulty.getString(null, true));
 		set('weekRaw', PlayState.storyWeek);
 		set('week', WeekData.weeksList[PlayState.storyWeek]);
 		set('seenCutscene', PlayState.seenCutscene);
@@ -280,6 +281,18 @@ class FunkinLua
 				runningScripts.push(script.scriptName);
 
 			return runningScripts;
+		});
+		#if MODS_ALLOWED
+		Lua_helper.add_callback(lua, "callModNativeLibrary", function(libraryName:String, entryPoint:String, ?args:Array<Dynamic>):Dynamic
+		{
+			return backend.ModNativeLibrary.callForMod(modFolder, libraryName, entryPoint, args);
+		});
+		#end
+
+		// Freeze gameplay without opening a pause substate; debug hooks can still run.
+		addLocalCallback("setModchartDebugFrozen", function(freeze:Bool):Bool
+		{
+			return context.isPlayState() && game != null ? game.setModchartDebugFrozen(freeze) : false;
 		});
 
 		addLocalCallback("setOnScripts", function(varName:String, arg:Dynamic, ?ignoreSelf:Bool = false, ?exclusions:Array<String> = null)
@@ -491,7 +504,7 @@ class FunkinLua
 					for (luaInstance in getSiblingScripts())
 						if (luaInstance.scriptName == luaPath)
 						{
-							luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.addluascript_the_script_value_is_already_running', "addLuaScript: The script \"{1}\" is already running!", [luaPath]));
+							luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.addlua_running', "addLuaScript: The script \"{1}\" is already running!", [luaPath]));
 							return;
 						}
 
@@ -510,7 +523,7 @@ class FunkinLua
 					for (script in game.hscriptArray)
 						if (script.origin == scriptPath)
 						{
-							luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.addhscript_the_script_value_is_already_running', "addHScript: The script \"{1}\" is already running!", [scriptPath]));
+							luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.addhscript_running', "addHScript: The script \"{1}\" is already running!", [scriptPath]));
 							return;
 						}
 
@@ -541,7 +554,7 @@ class FunkinLua
 					return true;
 			}
 
-			luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.removeluascript_script_value_isn_t_running', "removeLuaScript: Script {1} isn't running!", [luaFile]), false, false, FlxColor.RED);
+			luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.removelua_not_running', "removeLuaScript: Script {1} isn't running!", [luaFile]), false, false, FlxColor.RED);
 			return false;
 		});
 		Lua_helper.add_callback(lua, "removeHScript", function(scriptFile:String)
@@ -721,6 +734,7 @@ class FunkinLua
 						var callbackTag:String = 'tween_' + storedTag;
 						var tween:FlxTween = FlxTween.tween(penisExam, values, duration, myOptions != null ? {
 							type: myOptions.type,
+							framerate: myOptions.framerate,
 							ease: myOptions.ease,
 							startDelay: myOptions.startDelay,
 							loopDelay: myOptions.loopDelay,
@@ -755,6 +769,7 @@ class FunkinLua
 					else
 						FlxTween.tween(penisExam, values, duration, myOptions != null ? {
 							type: myOptions.type,
+							framerate: myOptions.framerate,
 							ease: myOptions.ease,
 							startDelay: myOptions.startDelay,
 							loopDelay: myOptions.loopDelay,
@@ -891,6 +906,24 @@ class FunkinLua
 				luaTrace('makeLuaStrumLine: could not create "$id" from "$sourceId"', false, false, FlxColor.YELLOW);
 			return created;
 		});
+		Lua_helper.add_callback(lua, "makeModStrumLine", function(id:String, ?source:Dynamic = 'player'):Bool
+		{
+			if (PlayState.instance == null || Manager.instance == null)
+				return false;
+			if (Manager.instance.getNamedPlayfield(id) != null)
+				return false;
+			var sourceId = 'player';
+			if (Std.isOfType(source, Int) || Std.isOfType(source, Float))
+				sourceId = Std.int(cast source) == 0 ? 'opponent' : 'player';
+			else if (source != null && Std.string(source).trim().length > 0)
+				sourceId = Std.string(source);
+			if (!PlayState.instance.makeLuaStrumLine(id, sourceId))
+				return false;
+			var line = PlayState.instance.getStrumLine(id);
+			if (line == null || Manager.instance.addPlayerPlayfield(line.id, line.index) == null)
+				return false;
+			return true;
+		});
 		Lua_helper.add_callback(lua, "isLuaStrumLine", function(id:String):Bool
 			return PlayState.instance != null && PlayState.instance.isLuaStrumLine(id));
 		Lua_helper.add_callback(lua, "getStrumLineIndex", function(id:String):Int
@@ -1011,7 +1044,6 @@ class FunkinLua
 				if (tmr.finished)
 					variables.remove(tag);
 				game.callOnLuas('onTimerCompleted', [originalTag, tmr.loops, tmr.loopsLeft]);
-				// trace('Timer Completed: ' + tag);
 			}, loops));
 			return tag;
 		});
@@ -1144,7 +1176,7 @@ class FunkinLua
 			}
 
 			if (PlayState.isStoryMode)
-				MusicBeatState.switchState(new StoryMenuState());
+				MusicBeatState.switchStateFactory(() -> new StoryMenuState(), StoryMenuState);
 			else
 				MusicBeatState.switchState(FreeplayStateSelector.create());
 
@@ -1304,12 +1336,12 @@ class FunkinLua
 		Lua_helper.add_callback(lua, "getMouseX", function(?camera:String = 'game')
 		{
 			var cam:FlxCamera = LuaUtils.cameraFromString(camera);
-			return FlxG.mouse.getScreenPosition(cam).x;
+			return backend.PointerCompat.legacyScreenPosition(FlxG.mouse, cam).x;
 		});
 		Lua_helper.add_callback(lua, "getMouseY", function(?camera:String = 'game')
 		{
 			var cam:FlxCamera = LuaUtils.cameraFromString(camera);
-			return FlxG.mouse.getScreenPosition(cam).y;
+			return backend.PointerCompat.legacyScreenPosition(FlxG.mouse, cam).y;
 		});
 
 		Lua_helper.add_callback(lua, "getMidpointX", function(variable:String)
@@ -1404,9 +1436,19 @@ class FunkinLua
 			}
 		});
 
-		Lua_helper.add_callback(lua, "makeLuaSprite", function(tag:String, ?image:String = null, ?x:Float = 0, ?y:Float = 0)
+		Lua_helper.add_callback(lua, "makeLuaSprite", function(tag:String, ?image:String = null, ?x:Float = 0, ?y:Float = 0, ?spriteType:String = 'image')
 		{
 			tag = tag.replace('.', '');
+			if (spriteType != null && spriteType.toLowerCase() == 'video')
+			{
+				#if VIDEOS_ALLOWED
+				VideoFunctions.createLuaVideoSprite(tag, image, x, y, this);
+				#else
+				luaTrace(Language.getPhrase('errors.script_debug.psychlua_videofunctions.playluavideosprite_video_support_is_not_enabled', "makeLuaSprite: Video support is not enabled!"), false, false, FlxColor.RED);
+				#end
+				return;
+			}
+
 			LuaUtils.destroyObject(tag);
 			var leSprite:ModchartSprite = new ModchartSprite(x, y);
 			if (image != null && image.length > 0)
@@ -1414,6 +1456,7 @@ class FunkinLua
 				leSprite.loadGraphic(Paths.image(image));
 			}
 			MusicBeatState.getVariables().set(tag, leSprite);
+			LuaUtils.registerLegacyLuaSprite(tag, leSprite);
 			leSprite.active = true;
 		});
 		Lua_helper.add_callback(lua, "makeAnimatedLuaSprite",
@@ -1428,6 +1471,7 @@ class FunkinLua
 					LuaUtils.loadFrames(leSprite, image, spriteType);
 				}
 				MusicBeatState.getVariables().set(tag, leSprite);
+				LuaUtils.registerLegacyLuaSprite(tag, leSprite);
 			});
 
 		Lua_helper.add_callback(lua, "makeGraphic", function(obj:String, width:Int = 256, height:Int = 256, color:String = 'FFFFFF')
@@ -1511,6 +1555,11 @@ class FunkinLua
 		});
 		Lua_helper.add_callback(lua, "addLuaSprite", function(tag:String, ?inFront:Bool = false)
 		{
+			#if VIDEOS_ALLOWED
+			if (VideoFunctions.addLuaVideoSprite(tag, inFront))
+				return;
+			#end
+
 			var mySprite:FlxSprite = MusicBeatState.getVariables().get(tag);
 			if (mySprite == null)
 				return;
@@ -1606,6 +1655,20 @@ class FunkinLua
 
 		Lua_helper.add_callback(lua, "removeLuaSprite", function(tag:String, destroy:Bool = true, ?group:String = null)
 		{
+			#if VIDEOS_ALLOWED
+			if (VideoFunctions.isLuaVideoSprite(MusicBeatState.getVariables().get(tag)))
+			{
+				if (destroy)
+					VideoFunctions.destroyLuaVideoSprite(tag);
+				else
+				{
+					var video:FlxBasic = cast MusicBeatState.getVariables().get(tag);
+					LuaUtils.getTargetInstance().remove(video, true);
+				}
+				return;
+			}
+			#end
+
 			var obj:FlxSprite = LuaUtils.getObjectDirectly(tag);
 			if (obj == null || obj.destroy == null)
 				return;
@@ -1619,6 +1682,7 @@ class FunkinLua
 			groupObj.remove(obj, true);
 			if (destroy)
 			{
+				LuaUtils.unregisterLegacyLuaObject(tag, obj);
 				MusicBeatState.getVariables().remove(tag);
 				obj.destroy();
 			}
@@ -1627,7 +1691,11 @@ class FunkinLua
 		Lua_helper.add_callback(lua, "luaSpriteExists", function(tag:String)
 		{
 			var obj:FlxSprite = MusicBeatState.getVariables().get(tag);
-			return (obj != null && (Std.isOfType(obj, ModchartSprite) || Std.isOfType(obj, ModchartAnimateSprite)));
+			return (obj != null && (Std.isOfType(obj, ModchartSprite) || Std.isOfType(obj, ModchartAnimateSprite)
+				#if VIDEOS_ALLOWED
+				|| VideoFunctions.isLuaVideoSprite(obj)
+				#end
+			));
 		});
 		Lua_helper.add_callback(lua, "luaTextExists", function(tag:String)
 		{
@@ -1682,7 +1750,7 @@ class FunkinLua
 				object.cameras = [LuaUtils.cameraFromString(camera)];
 				return true;
 			}
-			luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.setobjectcamera_object_value_doesn_t_exist', "setObjectCamera: Object {1} doesn't exist!", [obj]), false, false, FlxColor.RED);
+			luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.setcamera_missing_object', "setObjectCamera: Object {1} doesn't exist!", [obj]), false, false, FlxColor.RED);
 			return false;
 		});
 		Lua_helper.add_callback(lua, "setBlendMode", function(obj:String, blend:String = '')
@@ -1781,7 +1849,7 @@ class FunkinLua
 			#end
 			path = Paths.getPath('data/$songPath/$dialogueFile.json', TEXT);
 
-			luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.startdialogue_trying_to_load_dialogue_value', "startDialogue: Trying to load dialogue: {1}", [path]));
+			luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.dialogue_loading', "startDialogue: Trying to load dialogue: {1}", [path]));
 
 			#if MODS_ALLOWED
 			if (FileSystem.exists(path))
@@ -1793,7 +1861,7 @@ class FunkinLua
 				if (shit.dialogue.length > 0)
 				{
 					game.startDialogue(shit, music);
-					luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.startdialogue_successfully_loaded_dialogue', "startDialogue: Successfully loaded dialogue"), false, false, FlxColor.GREEN);
+					luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.dialogue_loaded', "startDialogue: Successfully loaded dialogue"), false, false, FlxColor.GREEN);
 					return true;
 				}
 				else
@@ -2081,7 +2149,7 @@ class FunkinLua
 			}
 			return LuaUtils.getModSetting(saveTag, modName);
 			#else
-			luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.getmodsetting_mods_are_disabled_in_this_build', "getModSetting: Mods are disabled in this build!"), false, false, FlxColor.RED);
+			luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.mod_settings_disabled', "getModSetting: Mods are disabled in this build!"), false, false, FlxColor.RED);
 			#end
 		});
 		//
@@ -2177,7 +2245,7 @@ class FunkinLua
 		DeprecatedFunctions.implement(this);
 		LegacyFunctions.implement(this);
 		#if MODCHART_ALLOWED ModchartFunctions.implement(this); #end
-		#if WINDOWS_FUNCTIONS_ALLOWED WindowsFunctions.implement(this); #end
+		#if WINDOWS_FUNCTIONS_ALLOWED WindowFunctions.implement(this); #end
 		MobileFunctions.implement(this);
 		#if android AndroidFunctions.implement(this); #end
 		VideoFunctions.implement(this);
@@ -2187,6 +2255,10 @@ class FunkinLua
 			if (func != null)
 				Lua_helper.add_callback(lua, name, func);
 		}
+
+		#if MODS_ALLOWED
+		installModModuleLoader();
+		#end
 
 		try
 		{
@@ -2206,10 +2278,10 @@ class FunkinLua
 			{
 				trace(resultStr);
 				#if (desktop || mobile)
-				CoolUtil.showPopUp(Language.getPhrase('errors.scripting.lua.load_error_message', '{1}\n\n{2}', [scriptName, resultStr]),
+				CoolUtil.showPopUp(Language.getPhrase('errors.scripting.lua.load_error_message', '{1}\n\n{2}', [scriptName, ScriptErrorTranslator.lua(resultStr)]),
 					Language.getPhrase('errors.scripting.lua.load_error_title', 'Error on Lua script!'));
 				#else
-				luaTrace(Language.getPhrase('errors.scripting.raw_error_with_source', '{1}\n{2}', [scriptName, resultStr]), true, false, FlxColor.RED);
+				luaTrace(Language.getPhrase('errors.scripting.raw_error_with_source', '{1}\n{2}', [scriptName, ScriptErrorTranslator.lua(resultStr)]), true, false, FlxColor.RED);
 				#end
 				scriptsByState.remove(this);
 				lua = null;
@@ -2231,6 +2303,67 @@ class FunkinLua
 		if (autoCallOnCreate)
 			call('onCreate', []);
 	}
+
+	#if MODS_ALLOWED
+	function installModModuleLoader():Void
+	{
+		addLocalCallback("__resolveModModule", function(moduleId:Dynamic):Dynamic
+		{
+			if (!Std.isOfType(moduleId, String))
+				return {error: Language.getPhrase('errors.script_debug.mods.modules.invalid_id', 'requireModule: module ID must be a simple non-empty name')};
+			if (modFolder == null || modFolder.length == 0)
+				return {error: Language.getPhrase('errors.script_debug.mods.modules.missing_owner', 'requireModule: this script is not inside a mod folder')};
+
+			var path:String = Mods.getModulePath(modFolder, cast moduleId);
+			if (path == null)
+				return {error: Language.getPhrase('errors.script_debug.mods.modules.not_found', 'requireModule: module "{1}" was not found in mod "{2}"',
+					[cast moduleId, modFolder])};
+
+			var source:String = AssetLoader.loadText(path);
+			if (source == null)
+				return {error: Language.getPhrase('errors.script_debug.mods.modules.read_failed', 'requireModule: could not read module "{1}"',
+					[path])};
+			return {source: source, chunkName: '@' + path};
+		});
+
+		set('__moduleInvalidId', Language.getPhrase('errors.script_debug.mods.modules.invalid_id',
+			'requireModule: module ID must be a simple non-empty name'));
+		set('__moduleCircularError', Language.getPhrase('errors.script_debug.mods.modules.circular',
+			'requireModule: circular module dependency detected'));
+		set('__moduleResolveError', Language.getPhrase('errors.script_debug.mods.modules.resolve_failed',
+			'requireModule: the engine could not resolve the module'));
+
+		var loader:String = 'local moduleCache, loadingModules = {}, {}\n'
+			+ 'function requireModule(moduleId)\n'
+			+ '  if type(moduleId) ~= "string" or moduleId == "" then error(__moduleInvalidId, 2) end\n'
+			+ '  local cached = moduleCache[moduleId]\n'
+			+ '  if cached ~= nil then return cached end\n'
+			+ '  if loadingModules[moduleId] then error(__moduleCircularError, 2) end\n'
+			+ '  local resolved = __resolveModModule(moduleId)\n'
+			+ '  if type(resolved) ~= "table" then error(__moduleResolveError, 2) end\n'
+			+ '  if resolved.error ~= nil then error(resolved.error, 2) end\n'
+			+ '  if type(resolved.source) ~= "string" then error(__moduleResolveError, 2) end\n'
+			+ '  loadingModules[moduleId] = true\n'
+			+ '  local chunk, loadError = loadstring(resolved.source, resolved.chunkName or ("@" .. moduleId))\n'
+			+ '  if chunk == nil then loadingModules[moduleId] = nil; error(loadError, 2) end\n'
+			+ '  local ok, value = pcall(chunk)\n'
+			+ '  loadingModules[moduleId] = nil\n'
+			+ '  if not ok then error(value, 2) end\n'
+			+ '  if value == nil then value = true end\n'
+			+ '  moduleCache[moduleId] = value\n'
+			+ '  return value\n'
+			+ 'end';
+
+		var status:Int = LuaL.dostring(lua, loader);
+		if (status != 0)
+		{
+			var error:String = Lua.tostring(lua, -1);
+			Lua.pop(lua, 1);
+			trace(Language.getPhrase('errors.script_debug.mods.modules.setup_failed',
+				'Could not initialize requireModule for "{1}": {2}', [scriptName, ScriptErrorTranslator.lua(error)]));
+		}
+	}
+	#end
 
 	function loadNotitgDataPrelude(targetScript:String):Void
 	{
@@ -2274,7 +2407,7 @@ class FunkinLua
 			if (resultStr != null && result != 0)
 			{
 				trace(resultStr);
-				luaTrace(Language.getPhrase('errors.scripting.raw_error_with_source', '{1}\n{2}', [path, resultStr]), true, false, FlxColor.RED);
+				luaTrace(Language.getPhrase('errors.scripting.raw_error_with_source', '{1}\n{2}', [path, ScriptErrorTranslator.lua(resultStr)]), true, false, FlxColor.RED);
 				break;
 			}
 			trace('Lua NotITG data prelude loaded succesfully:' + path);
@@ -2330,6 +2463,9 @@ class FunkinLua
 
 	public static var lastCalledScript:FunkinLua = null;
 
+	public inline function isKnownMissingHook(func:String):Bool
+		return hookCache.get(func) == false;
+
 	public function call(func:String, args:Array<Dynamic>):Dynamic
 	{
 		if (closed)
@@ -2369,7 +2505,7 @@ class FunkinLua
 			if (status != Lua.LUA_OK)
 			{
 				var error:String = getErrorMessage(status);
-				luaTrace(Language.getPhrase('errors.scripting.lua.callback_error', 'ERROR ({1}): {2}', [func, error]), false, false, FlxColor.RED);
+				luaTrace(Language.getPhrase('errors.scripting.lua.callback_error', 'ERROR ({1}): {2}', [func, ScriptErrorTranslator.lua(error)]), false, false, FlxColor.RED);
 				return LuaUtils.Function_Continue;
 			}
 
@@ -2388,6 +2524,55 @@ class FunkinLua
 			trace(e);
 		}
 		return LuaUtils.Function_Continue;
+	}
+
+	public function callModifierVisuals(func:String, args:Array<Dynamic>, data:modchart.backend.core.VisualParameters, fields:Array<String>):Void
+	{
+		if (closed || lua == null) return;
+		var known:Null<Bool> = hookCache.get(func);
+		if (known != null && !known) return;
+		lastCalledFunction = func;
+		lastCalledScript = this;
+		try
+		{
+			Lua.getglobal(lua, func);
+			var type:Int = Lua.type(lua, -1);
+			if (type != Lua.LUA_TFUNCTION)
+			{
+				if (known == null && type > Lua.LUA_TNIL)
+					luaTrace(Language.getPhrase('errors.scripting.lua.non_function_callback', 'ERROR ({1}): attempt to call a {2} value',
+						[func, LuaUtils.typeToString(type)]), false, false, FlxColor.RED);
+				hookCache.set(func, false);
+				Lua.pop(lua, 1);
+				return;
+			}
+			if (known == null) hookCache.set(func, true);
+			for (arg in args) Convert.toLua(lua, arg);
+			var status:Int = Lua.pcall(lua, args.length, 1, 0);
+			if (status != Lua.LUA_OK)
+			{
+				var error:String = getErrorMessage(status);
+				luaTrace(Language.getPhrase('errors.scripting.lua.callback_error', 'ERROR ({1}): {2}', [func, ScriptErrorTranslator.lua(error)]), false, false, FlxColor.RED);
+				return;
+			}
+			if (Lua.type(lua, -1) == Lua.LUA_TTABLE) for (field in fields)
+			{
+				Lua.pushstring(lua, field);
+				Lua.rawget(lua, -2);
+				var fieldType = Lua.type(lua, -1);
+				if (fieldType == Lua.LUA_TNUMBER)
+					Reflect.setField(data, field, Lua.tonumber(lua, -1));
+				else if (fieldType == Lua.LUA_TSTRING)
+				{
+					var parsed = Std.parseFloat(cast Lua.tostring(lua, -1));
+					if (!Math.isNaN(parsed)) Reflect.setField(data, field, parsed);
+				}
+				Lua.pop(lua, 1);
+			}
+			Lua.pop(lua, 1);
+			if (closed) stop();
+		}
+		catch (e:Dynamic) trace(e);
 	}
 
 	public function definesHook(hook:String):Bool
@@ -2421,6 +2606,9 @@ class FunkinLua
 	public function stop()
 	{
 		closed = true;
+		#if desktop
+		backend.window.WindowManager.closeOwned(this);
+		#end
 
 		scriptsByState.remove(this);
 		if (lua == null)
@@ -2429,6 +2617,7 @@ class FunkinLua
 		}
 		try
 		{
+			CallbackHandler.clearState(lua);
 			Lua.close(lua);
 		}
 		catch (e:Dynamic)
@@ -2562,7 +2751,11 @@ class FunkinLua
 			return null;
 		}
 
-		var strumNote:StrumNote = PlayState.instance.strumLineNotes.members[note % PlayState.instance.strumLineNotes.length];
+		// Psych scripts use the absolute strum index. Wrapping an invalid index
+		// back into the group makes legacy 10-key scripts tween unrelated lanes.
+		if (note < 0 || note >= PlayState.instance.strumLineNotes.length)
+			return null;
+		var strumNote:StrumNote = PlayState.instance.strumLineNotes.members[note];
 		if (strumNote == null)
 			return null;
 
@@ -2613,10 +2806,8 @@ class FunkinLua
 				TraceDisplay.addLuaTrace(text, color, deprecated);
 			}
 
-			// También enviar al TraceDisplay si es un error
 			if (color == FlxColor.RED)
 			{
-				// Incrementar contador de errores para estadísticas
 				lua_Errors++;
 			}
 		}
@@ -2682,16 +2873,16 @@ class FunkinLua
 			switch (status)
 			{
 				case Lua.LUA_ERRRUN:
-					return "Runtime Error";
+					return Language.getPhrase('errors.scripting.lua.runtime_error', 'Runtime error');
 				case Lua.LUA_ERRMEM:
-					return "Memory Allocation Error";
+					return Language.getPhrase('errors.scripting.lua.memory_error', 'Memory allocation error');
 				case Lua.LUA_ERRERR:
-					return "Critical Error";
+					return Language.getPhrase('errors.scripting.lua.critical_error', 'Critical error');
 			}
-			return "Unknown Error";
+			return Language.getPhrase('errors.scripting.lua.unknown_error', 'Unknown error');
 		}
 
-		return v;
+		return ScriptErrorTranslator.lua(v);
 		return null;
 	}
 
@@ -2759,14 +2950,13 @@ class FunkinLua
 				if (found)
 				{
 					runtimeShaders.set(name, [frag, vert]);
-					// trace('Found shader $name!');
 					return true;
 				}
 			}
 		}
 		luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.missing_shader_value_frag_and_vert_files', "Missing shader {1} .frag AND .vert files!", [name]), false, false, FlxColor.RED);
 		#else
-		luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.this_platform_doesn_t_support_runtime_shaders', "This platform doesn't support Runtime Shaders!"), false, false, FlxColor.RED);
+		luaTrace(Language.getPhrase('errors.script_debug.psychlua_backend_funkinlua.runtime_shaders_unsupported', "This platform doesn't support Runtime Shaders!"), false, false, FlxColor.RED);
 		#end
 		return false;
 	}

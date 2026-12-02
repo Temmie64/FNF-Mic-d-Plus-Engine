@@ -15,7 +15,6 @@ import haxe.Http;
 import haxe.Json;
 import states.MainMenuState;
 import backend.BuildInfo;
-import backend.MemoryUtil.MemoryStats;
 import backend.Native;
 import backend.ThreadUtil;
 import backend.ui.md3.NetworkCheckToast;
@@ -93,11 +92,9 @@ class FPSCounter extends Sprite
 	/**
 		CPU and GPU usage tracking - ELIMINADO para optimización
 	**/
-	// Variables eliminadas para mejor rendimiento
 	/**
 		Note and sprite counters - ELIMINADO para optimización  
 	**/
-	// Variables eliminadas para mejor rendimiento
 
 	/**
 		Runtime tracking
@@ -110,10 +107,6 @@ class FPSCounter extends Sprite
 	private var cachedCurrentState:String = "Unknown";
 
 	private var lastCacheUpdateTime:Float = 0.0;
-	private var cachedMemoryStats:Null<MemoryStats> = null;
-	private var lastMemoryStatsUpdateTime:Float = -9999.0;
-	private var gcCollectionsPerSecond:Float = 0.0;
-	private var gcTimePercent:Float = 0.0;
 
 	/**
 		Text update throttling to reduce overhead in debug mode.
@@ -142,11 +135,10 @@ class FPSCounter extends Sprite
 	@:noCompletion private var frameTimesTotal:Float = 0;
 	@:noCompletion private var deltaTimeout:Float = 0.0;
 	@:noCompletion private static inline final TEXT_UPDATE_MS:Float = 125.0;
-	@:noCompletion private static inline final MEMORY_STATS_UPDATE_SECONDS:Float = 0.25;
 
 	public var os:String = '';
 
-	private var lastTextColorValue:Int = 0xFFFFFF;
+	private var lastTextColorValue:Int = -1;
 	private var pendingLayoutRefresh:Bool = true;
 	private var realtimeMemoryLabel:String = '';
 	private var lastRealtimeFPS:Int = -1;
@@ -159,7 +151,6 @@ class FPSCounter extends Sprite
 	{
 		super();
 
-		// Assign singleton instance.
 		instance = this;
 
 		applyPrefs(false);
@@ -187,11 +178,10 @@ class FPSCounter extends Sprite
 
 		times = [for (i in 0...TIMES_CAPACITY) 0];
 
-		// Initialize frame time measurement
 		lastFrameTime = Timer.stamp();
 		frameTimesArray = [for (i in 0...FRAME_TIMES_CAPACITY) 0];
 
-		// Add listener for F2
+		// Listen for the user-configurable FPS counter shortcut.
 		if (FlxG.stage != null)
 		{
 			FlxG.stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown);
@@ -200,11 +190,9 @@ class FPSCounter extends Sprite
 		// Get build/commit info without touching the network in normal builds.
 		getLastCommit();
 
-		// Initialize runtime tracking
 		startTime = haxe.Timer.stamp();
 		lastCacheUpdateTime = startTime;
 
-		// Initialize minimal cache
 		cachedCurrentState = "Unknown";
 	}
 
@@ -221,7 +209,6 @@ class FPSCounter extends Sprite
 		// Get current real memory
 		var currentMemory = memoryMegas;
 
-		// Update peak memory
 		if (currentMemory > memoryPeak)
 		{
 			memoryPeak = currentMemory;
@@ -233,21 +220,10 @@ class FPSCounter extends Sprite
 		// Format displayed memory (smoothed values)
 		var currentMemoryStr = flixel.util.FlxStringUtil.formatBytes(displayedMemory);
 		var peakMemoryStr = flixel.util.FlxStringUtil.formatBytes(displayedMemoryPeak);
+		var processMemoryStr = debugLevel >= 3 && backend.MemoryUtil.supportsTaskMem() ? flixel.util.FlxStringUtil.formatBytes(taskMemory) : 'N/A';
 		realtimeMemoryLabel = currentMemoryStr + ' / ' + peakMemoryStr;
 
-		// White or red color based on FPS
-		var targetFPS = ClientPrefs.data.framerate;
-		var halfFPS = targetFPS * 0.5;
-		var textColorValue:Int;
-
-		if (currentFPS >= halfFPS)
-		{
-			textColorValue = 0xFFFFFF; // White
-		}
-		else
-		{
-			textColorValue = 0xFF0000; // Red
-		}
+		var textColorValue:Int = counterColor();
 		if (textColorValue != lastTextColorValue)
 		{
 			lastTextColorValue = textColorValue;
@@ -276,41 +252,8 @@ class FPSCounter extends Sprite
 
 		if (debugLevel >= 3)
 		{
-			var memoryStats:MemoryStats = getCachedMemoryStats();
-			var memoryDebug:String = 'GC Live: ' + currentMemoryStr + '\nGC Current: '
-				+ formatMemoryStat(memoryStats.gcCurrent)
-				+ '\nPeak Live: ' + peakMemoryStr;
-			if (backend.MemoryUtil.supportsTaskMem())
-				memoryDebug += '\nTask Memory: ' + flixel.util.FlxStringUtil.formatBytes(memoryStats.taskMemory);
-			setBox(index++, memoryDebug, true);
-
-			if (debugLevel >= 4)
-			{
-				var gcDebug:String = memoryStats.rootGCStatsAvailable
-					? 'GC Runs: ' + memoryStats.gcCollections
-						+ '\nPause last/max: ' + formatFloat(memoryStats.gcLastDurationMs, 2)
-						+ ' / ' + formatFloat(memoryStats.gcMaxDurationMs, 2) + ' ms'
-						+ '\nThread wait last/max: ' + formatFloat(memoryStats.gcLastThreadWaitMs, 2)
-						+ ' / ' + formatFloat(memoryStats.gcMaxThreadWaitMs, 2) + ' ms'
-						+ '\nTotal GC: ' + formatFloat(memoryStats.gcTotalDurationMs, 1) + ' ms'
-						+ '\nRate/load: ' + formatFloat(gcCollectionsPerSecond, 2) + '/s / '
-						+ formatFloat(gcTimePercent, 2) + '%'
-						+ '\nLast GC: ' + formatGCType(memoryStats.gcLastFlags)
-						+ ' | freed ' + flixel.util.FlxStringUtil.formatBytes(memoryStats.gcLastReclaimedBytes)
-						+ '\nFreed total: ' + flixel.util.FlxStringUtil.formatBytes(memoryStats.gcTotalReclaimedBytes)
-					: 'GC runtime stats: unavailable';
-				gcDebug += '\nRuntime: ' + memoryStats.runtime
-					+ ' | Manual GC: ' + (memoryStats.manualCollectionAvailable ? 'available' : 'automatic only');
-				gcDebug += '\nReserved: ' + formatMemoryStat(memoryStats.gcReserved)
-					+ ' | Large: ' + formatMemoryStat(memoryStats.gcLarge)
-					+ '\nHeap growth: ' + flixel.util.FlxStringUtil.formatBytes(memoryStats.allocationGrowth);
-				gcDebug += '\nGC Policy: ' + backend.MemoryManager.lastCollectionDecision
-					+ '\nScheduler backoff: x' + backend.MemoryManager.collectionBackoff;
-				if (backend.MemoryManager.collectionPending)
-					gcDebug += '\nPending: ' + backend.MemoryManager.pendingCollectionReason
-						+ ' (' + backend.MemoryManager.pendingReleasedAssets + ' assets)';
-				setBox(index++, gcDebug, true);
-			}
+			setBox(index++, 'GC: ' + currentMemoryStr + '\nGC peak: ' + peakMemoryStr
+				+ '\nProcess RAM: ' + processMemoryStr, true);
 
 			var commitText:String = BuildInfo.githubDevBuild && BuildInfo.commit.length > 0 ? BuildInfo.shortCommit() : lastCommit;
 			var buildDebug:String = os.substring(1) + '\nCommit: ' + commitText;
@@ -396,12 +339,6 @@ class FPSCounter extends Sprite
 	{
 		var delay = Math.round(frameTimeMs * 10);
 		var average = Math.round(avgFrameTimeMs * 10);
-		var color = currentFPS >= ClientPrefs.data.framerate * 0.5 ? 0xFFFFFF : 0xFF0000;
-		if (color != lastTextColorValue)
-		{
-			lastTextColorValue = color;
-			for (box in metricBoxes) box.setTextColor(color);
-		}
 		if (currentFPS == lastRealtimeFPS && delay == lastRealtimeDelay && average == lastRealtimeAverage
 			&& debugLevel == lastRealtimeLevel && realtimeMemoryLabel == lastRealtimeMemory)
 			return;
@@ -410,14 +347,31 @@ class FPSCounter extends Sprite
 		lastRealtimeAverage = average;
 		lastRealtimeLevel = debugLevel;
 		lastRealtimeMemory = realtimeMemoryLabel;
-		setBox(0, currentFPS + ' FPS - Delay: ' + (delay / 10) + ' / ' + (average / 10)
-			+ ' ms - GC: ' + realtimeMemoryLabel, debugLevel >= 2);
+		setBox(0, currentFPS + ' FPS - GC: ' + realtimeMemoryLabel + ' - Delay: ' + (delay / 10) + ' / ' + (average / 10)
+			+ ' ms', debugLevel >= 2);
 	}
 
-	// Handle the F2 key event.
+	function counterColor():Int
+	{
+		if (ClientPrefs.data.fpsRainbowColor)
+			return flixel.util.FlxColor.fromHSB((Timer.stamp() * 60) % 360, 1, 1) & 0xFFFFFF;
+		var ratio = Math.max(0, Math.min(1, currentFPS / Math.max(1, ClientPrefs.data.framerate)));
+		if (ClientPrefs.data.fpsInterpolateColor)
+			return (ratio < 0.5
+				? flixel.util.FlxColor.interpolate(0xFFFF3030, 0xFFFFA020, ratio * 2)
+				: flixel.util.FlxColor.interpolate(0xFFFFA020, 0xFF40E060, (ratio - 0.5) * 2)) & 0xFFFFFF;
+		return ratio >= 0.5 ? 0xFFFFFF : 0xFF0000;
+	}
+
+	// Handle the FPS counter shortcut.
 	private function onKeyDown(event:KeyboardEvent):Void
 	{
-		if (event.keyCode == Keyboard.F2)
+		// Keep the shortcut active in pause/error substates; only a live rebind
+		// operation should consume it.
+		if (options.ControlsSubState.isRebinding)
+			return;
+		var keys = ClientPrefs.keyBinds.get('fps_counter');
+		if (keys != null && keys.contains(event.keyCode))
 		{
 			debugLevel = (debugLevel + 1) % 5; // Cycle: hidden, no bg, bg, basic debug, extended debug
 			ClientPrefs.data.fpsDebugLevel = debugLevel;
@@ -428,7 +382,6 @@ class FPSCounter extends Sprite
 		}
 	}
 
-	// Función para actualizar el fondo
 	public function applyPrefs(?refresh:Bool = true):Void
 	{
 		ClientPrefs.normalizeFPSCounterPrefs();
@@ -501,7 +454,6 @@ class FPSCounter extends Sprite
 		}
 	}
 
-	// Función para obtener información del último commit
 	private function getLastCommit():Void
 	{
 		if (BuildInfo.githubDevBuild && BuildInfo.commit.length > 0)
@@ -526,7 +478,6 @@ class FPSCounter extends Sprite
 	{
 		#if sys
 		var loaded:Bool = false;
-		// Intentar obtener información desde la API de GitHub
 		var http = new Http('https://api.github.com/repos/Psych-Plus-Team/FNF-PlusEngine/commits?per_page=1');
 		http.addHeader('User-Agent', 'FNF-PlusEngine');
 
@@ -542,22 +493,18 @@ class FPSCounter extends Sprite
 					var sha:String = latestCommit.sha.substr(0, 7);
 					var message:String = latestCommit.commit.message;
 
-					// Obtener la fecha y hora del commit
 					var commitDateRaw:String = latestCommit.commit.author.date; // Formato ISO 8601
 
-					// Tomar solo la primera línea del mensaje
 					if (message.indexOf('\n') != -1)
 					{
 						message = message.substr(0, message.indexOf('\n'));
 					}
 
-					// Limitar longitud del mensaje
 					if (message.length > 30)
 					{
 						message = message.substring(0, 30) + "...";
 					}
 
-					// Formatear la fecha y hora del commit
 					if (commitDateRaw != null && commitDateRaw.length > 0)
 					{
 						// Formato: 2024-11-02T15:30:45Z
@@ -614,7 +561,6 @@ class FPSCounter extends Sprite
 		#end
 	}
 
-	// Función para obtener tiempo de ejecución
 	private function getUptime():String
 	{
 		var uptime = haxe.Timer.stamp() - startTime;
@@ -634,62 +580,6 @@ class FPSCounter extends Sprite
 		{
 			return '${seconds}s';
 		}
-	}
-
-	// Función para formatear números flotantes
-	private function formatFloat(value:Float, decimals:Int):String
-	{
-		var multiplier = Math.pow(10, decimals);
-		var rounded = Math.round(value * multiplier) / multiplier;
-		var str = Std.string(rounded);
-
-		// Asegurar que tenga el número correcto de decimales
-		if (str.indexOf('.') == -1)
-		{
-			str += '.';
-		}
-
-		var parts = str.split('.');
-		if (parts.length > 1)
-		{
-			while (parts[1].length < decimals)
-			{
-				parts[1] += '0';
-			}
-			return parts[0] + '.' + parts[1];
-		}
-
-		return str + StringTools.lpad('', '0', decimals);
-	}
-
-	// Función para obtener draw calls aproximados
-	private function getDrawCalls():Int
-	{
-		// Estimación basada en objetos visibles
-		return FlxG.state.members.length * 2; // Aproximación
-	}
-
-	// Función para obtener estadísticas del recolector de basura
-	private function getGCStats():String
-	{
-		#if cpp
-		try
-		{
-			// Obtener información de memoria del GC
-			var totalMem = cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_RESERVED);
-			var usedMem = cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_USAGE);
-			var freeMem = totalMem - usedMem;
-
-			var freePercentage = Math.round((freeMem / totalMem) * 100);
-			return '${freePercentage}% free';
-		}
-		catch (e:Dynamic)
-		{
-			return 'N/A';
-		}
-		#else
-		return 'N/A';
-		#end
 	}
 
 	// Returns the current state name
@@ -735,16 +625,13 @@ class FPSCounter extends Sprite
 		return stateName;
 	}
 
-	// Función para obtener el idioma actual
 	private function getCurrentLanguage():String
 	{
 		#if TRANSLATIONS_ALLOWED
 		try
 		{
-			// Obtener el código del idioma desde ClientPrefs
 			var langCode = ClientPrefs.data.language;
 
-			// Obtener el nombre del idioma desde Language.hx
 			var langName = Language.getPhrase('language_name');
 			if (langName != null && langName.length > 0)
 			{
@@ -760,70 +647,20 @@ class FPSCounter extends Sprite
 			return 'Unknown';
 		}
 		#else
-		return 'English (US)'; // Default cuando las traducciones están deshabilitadas
+		return 'English (US)';
 		#end
 	}
 
-	// Función para actualizar contadores de rendimiento (ultra-optimizada)
 	private function updateCountersOptimized():Void
 	{
 		var currentTime = haxe.Timer.stamp();
 
-		// Actualizar cache de datos mínimos cada 0.5 segundos para mejor respuesta
 		if (currentTime - lastCacheUpdateTime >= 0.5)
 		{
 			lastCacheUpdateTime = currentTime;
 			cachedCurrentState = getCurrentState();
 		}
 	}
-
-	private function getCachedMemoryStats():MemoryStats
-	{
-		var now:Float = Timer.stamp();
-		var previous:Null<MemoryStats> = cachedMemoryStats;
-		var elapsed:Float = now - lastMemoryStatsUpdateTime;
-		if (previous == null || elapsed >= MEMORY_STATS_UPDATE_SECONDS)
-		{
-			var next:MemoryStats = backend.MemoryUtil.getMemoryStats();
-			if (previous != null && next.rootGCStatsAvailable && elapsed > 0)
-			{
-				var collectionDelta:Int = next.gcCollections - previous.gcCollections;
-				var durationDelta:Float = next.gcTotalDurationMs - previous.gcTotalDurationMs;
-				gcCollectionsPerSecond = Math.max(0, collectionDelta / elapsed);
-				gcTimePercent = Math.max(0, durationDelta / (elapsed * 1000.0) * 100.0);
-			}
-			else
-			{
-				gcCollectionsPerSecond = 0;
-				gcTimePercent = 0;
-			}
-
-			cachedMemoryStats = next;
-			lastMemoryStatsUpdateTime = now;
-			return next;
-		}
-
-		return previous;
-	}
-
-	private static function formatGCType(flags:Int):String
-	{
-		if ((flags & 8) != 0)
-			return 'compact';
-		if ((flags & 4) != 0)
-			return 'generational';
-		if ((flags & 1) != 0)
-			return 'major';
-		if ((flags & 2) != 0)
-			return 'full';
-		return flags == 0 ? 'none yet' : 'minor';
-	}
-
-	// Función optimizada para contar notas sin reflection costosa
-	// ELIMINADA - Ya no se usa para mejor rendimiento
-
-	private static inline function formatMemoryStat(bytes:Float):String
-		return bytes < 0 ? 'unavailable' : flixel.util.FlxStringUtil.formatBytes(bytes);
 
 	inline function get_memoryMegas():Float
 		return Math.max(0, backend.MemoryUtil.getGCMemory());
@@ -835,14 +672,11 @@ class FPSCounter extends Sprite
 
 	public inline function positionFPS(X:Float, Y:Float, ?scale:Float = 1)
 	{
-		// Mantener siempre el mismo tamaño, ignorar el parámetro scale
 		scaleX = scaleY = 1.0;
 
-		// Solo reposicionamiento, sin escalado
 		x = X;
 		y = Y;
 
-		// Actualizar posición del fondo también para que siga al texto
 		pendingLayoutRefresh = true;
 	}
 
@@ -862,10 +696,6 @@ class FPSCounter extends Sprite
 		metricBoxes = [];
 	}
 
-	// Funciones para obtener uso real de CPU y GPU
-	// ELIMINADAS - Ya no se usan para mejor rendimiento
-	// Funciones de estimación como fallback
-	// ELIMINADAS - Ya no se usan para mejor rendimiento
 	#if cpp
 	#if windows
 	@:functionCode('
@@ -924,9 +754,9 @@ private class FPSCounterBox extends Sprite
 	private var lastColor:Int = -1;
 	private var textFormat:TextFormat;
 
-	private static inline var PADDING_X:Float = 8;
-	private static inline var PADDING_Y:Float = 5;
-	private static inline var INNER_DIFF:Int = 3;
+	private static inline var PADDING_X:Float = 6;
+	private static inline var PADDING_Y:Float = 4;
+	private static inline var INNER_DIFF:Int = 2;
 
 	public function new(color:Int)
 	{
@@ -938,7 +768,7 @@ private class FPSCounterBox extends Sprite
 		textDisplay = new TextField();
 		textDisplay.selectable = false;
 		textDisplay.mouseEnabled = false;
-		textFormat = new TextFormat('Monsterrat', 14, color);
+		textFormat = new TextFormat('Monsterrat', 12, color);
 		textDisplay.defaultTextFormat = textFormat;
 		textDisplay.antiAliasType = openfl.text.AntiAliasType.NORMAL;
 		textDisplay.sharpness = 100;
@@ -970,7 +800,7 @@ private class FPSCounterBox extends Sprite
 		// Keep a stable width for changing digits. Background commands are reused
 		// by the renderer instead of being cleared/rebuilt on every new frame time.
 		var nextWidth = Math.max(boxWidth, Math.ceil((textDisplay.textWidth + (PADDING_X * 2) + (INNER_DIFF * 2) + 6) / 16) * 16);
-		var nextHeight = Math.max(24, textDisplay.textHeight + (PADDING_Y * 2) + (INNER_DIFF * 2));
+		var nextHeight = Math.max(22, textDisplay.textHeight + (PADDING_Y * 2) + (INNER_DIFF * 2));
 		var geometryChanged = nextWidth != boxWidth || nextHeight != boxHeight || hasBackground != showBackground;
 		boxWidth = nextWidth;
 		boxHeight = nextHeight;

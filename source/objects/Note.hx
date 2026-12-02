@@ -85,6 +85,8 @@ class Note extends FlxSprite
 
 	public var sustainLength:Float = 0;
 	public var isSustainNote:Bool = false;
+	public var modchartHoldLength:Float = -1;
+	public var sustainStepLength:Float = 0;
 	public var isSustainEnd:Bool = false;
 	public var noteType(default, set):String = null;
 
@@ -172,7 +174,6 @@ class Note extends FlxSprite
 	{
 		resizeByRatio(value / multSpeed);
 		multSpeed = value;
-		// trace('fuck cock');
 		return value;
 	}
 
@@ -229,13 +230,13 @@ class Note extends FlxSprite
 			{
 				case 'Hurt Note':
 					ignoreNote = mustPress;
-					if (usesClassicColors())
+					if (!usesRGBShader())
 					{
 						reloadNote('HURTNOTE_assets');
 						if (colorSwap != null)
 							resetHSVColorSwap(colorSwap);
 					}
-					if (PlayState.isPixelStage || usesClassicColors())
+					if (!usesRGBShader())
 						noteSplashData.texture = 'HURTnoteSplashes';
 
 					// note colors
@@ -247,10 +248,13 @@ class Note extends FlxSprite
 					}
 
 					// splash data and colors
-					noteSplashData.r = 0xFFFF0000;
-					noteSplashData.g = 0xFF101010;
-					if (!PlayState.isPixelStage && !usesClassicColors())
+					noteSplashData.r = 0xFFFF3030;
+					noteSplashData.g = 0xFFFF0000;
+					noteSplashData.b = 0xFF700000;
+					if (usesRGBShader())
 						noteSplashData.texture = 'noteSplashes/noteSplashes-electric';
+					trace('[Hurt Splash] note setup rgb=${usesRGBShader()} pixel=${PlayState.isPixelStage} texture=${noteSplashData.texture}'
+						+ ' rgb=${noteSplashData.r},${noteSplashData.g},${noteSplashData.b}');
 
 					// gameplay data
 					lowPriority = true;
@@ -330,7 +334,6 @@ class Note extends FlxSprite
 			}
 		}
 
-		// trace(prevNote);
 
 		if (prevNote != null)
 			prevNote.nextNote = this;
@@ -716,7 +719,7 @@ class Note extends FlxSprite
 		if (!myStrum.downScroll)
 			distance *= -1;
 
-		var angleDir = strumDirection * Math.PI / 180;
+		if (copyX || copyY) myStrum.updateDirectionVector();
 		if (copyAngle)
 			angle = strumDirection - 90 + strumAngle + offsetAngle;
 
@@ -724,11 +727,11 @@ class Note extends FlxSprite
 			alpha = strumAlpha * multAlpha;
 
 		if (copyX)
-			x = strumX + offsetX + Math.cos(angleDir) * distance;
+			x = strumX + offsetX + myStrum.directionCos * distance;
 
 		if (copyY)
 		{
-			y = strumY + offsetY + correctionOffset + Math.sin(angleDir) * distance;
+			y = strumY + offsetY + correctionOffset + myStrum.directionSin * distance;
 			if (myStrum.downScroll && isSustainNote)
 			{
 				if (PlayState.isPixelStage)

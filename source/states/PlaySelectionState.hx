@@ -168,7 +168,7 @@ class PlaySelectionState extends MusicBeatState
 				FlxTween.tween(bg, { y: 0-bg.height}, 0.4, { ease: FlxEase.expoIn });
 				FlxTween.tween(side, { alpha:0}, 0.4, { ease: FlxEase.quartInOut});
 				FlxTween.tween(checker, { alpha:0}, 0.4, { ease: FlxEase.quartInOut});
-				MusicBeatState.switchState(new MainMenuState());
+				MusicBeatState.switchState(MainMenuStateSelector.create());
 			}
 
 			if (controls.ACCEPT)
@@ -213,22 +213,22 @@ class PlaySelectionState extends MusicBeatState
 										DiscordClient.changePresence("Am bored, so I freeplay.",  null);
 										#end
 								case 'modifier':
-										FlxG.switchState(new NotAvalibleState());
+										FlxG.switchState(new mode.NotAvailableState());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("Going to the modifiers menu.",  null);
 										#end
 								case 'marathon':
-										MusicBeatState.switchState(new MenuMarathon());
+										MusicBeatState.switchState(new mode.MenuMarathon());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("I wanna make a marathon.",  null);
 										#end
 								case 'survival':
-										MusicBeatState.switchState(new MenuSurvival());
+										MusicBeatState.switchState(new mode.MenuSurvival());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("This feels like Total Drama Island already.",  null);
 										#end
 								case 'endless':
-										MusicBeatState.switchState(new MenuEndless());
+										MusicBeatState.switchState(new mode.MenuEndless());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("Endless easy SMM2 moment.",  null);
 										#end

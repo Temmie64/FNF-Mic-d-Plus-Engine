@@ -80,7 +80,7 @@ final class ModifierGroup {
 	@:noCompletion private var __activeFrame:Int = -1;
 	@:noCompletion private var __activeDirty:Bool = true;
 	@:noCompletion private var __activeByMode:Array<Array<Array<Modifier>>> = [];
-	static final __MODE_VALUES:Array<Int> = [1, 3, 5, 9, 15];
+	static final __MODE_VALUES:Array<Int> = [1, 3, 5, 9, 13, 15];
 
 	@:noCompletion private var __sortedModifiers:Vector<Modifier> = new Vector<Modifier>(32);
 	@:noCompletion private var __modifierCount:Int = 0;
@@ -163,6 +163,12 @@ final class ModifierGroup {
 		visuals.fieldAngleZ = 0;
 		visuals.skewX = 0;
 		visuals.skewY = 0;
+		visuals.holdDirection = 0;
+		visuals.holdAngle = 0;
+		visuals.holdWidth = 0;
+		visuals.holdSection = 0;
+		visuals.planeXX = visuals.planeYY = 1;
+		visuals.planeXY = visuals.planeXZ = visuals.planeYX = visuals.planeYZ = 0;
 
 		if (!allowVis && !allowPos) {
 			outPos.setTo(pos.x, pos.y, pos.z);
@@ -187,6 +193,9 @@ final class ModifierGroup {
 		args.hitTime = hitTime;
 		args.distance = distance;
 		args.sourceTime = data.sourceTime;
+		args.strumTime = data.strumTime != null ? data.strumTime : data.hitTime;
+		args.sampleTime = (data.sampleTime != null ? data.sampleTime : data.hitTime) + posDiff;
+		args.isPath = data.isPath;
 		args.lane = data.lane;
 		args.player = data.player;
 		args.isTapArrow = data.isTapArrow;
@@ -199,6 +208,9 @@ final class ModifierGroup {
 		straightArgs.hitTime = data.sourceTime;
 		straightArgs.distance = Math.max(0, data.sourceTime - songPos);
 		straightArgs.sourceTime = data.sourceTime;
+		straightArgs.strumTime = args.strumTime;
+		straightArgs.sampleTime = data.sourceTime;
+		straightArgs.isPath = data.isPath;
 		straightArgs.lane = data.lane;
 		straightArgs.player = data.player;
 		straightArgs.isTapArrow = data.isTapArrow;
@@ -246,7 +258,7 @@ final class ModifierGroup {
 		__activeFrame = frame;
 		__activeDirty = false;
 		while (__activeByMode.length < players)
-			__activeByMode.push([[], [], [], [], []]);
+			__activeByMode.push([[], [], [], [], [], []]);
 		for (player in 0...players) {
 			final modes = __activeByMode[player];
 			for (active in modes) active.resize(0);
@@ -267,7 +279,8 @@ final class ModifierGroup {
 			case 3: 1;
 			case 5: 2;
 			case 9: 3;
-			default: 4;
+			case 13: 4;
+			default: 5;
 		}
 	}
 
@@ -371,7 +384,7 @@ final class ModifierGroup {
 				else if (StringTools.startsWith(lowerName, 'fieldrotate') || StringTools.startsWith(lowerName, 'fieldorigin')
 					|| lowerName == 'fieldx' || lowerName == 'fieldy' || lowerName == 'fieldz' || lowerName == 'fielddepth'
 					|| lowerName == 'fieldpitch' || lowerName == 'fieldyaw' || lowerName == 'fieldroll') 'field';
-				else if (StringTools.startsWith(lowerName, 'luapath')) 'luapath';
+				else if (StringTools.startsWith(lowerName, 'path')) 'path';
 				else if (StringTools.startsWith(lowerName, 'spline')) 'modspline';
 				else if (StringTools.startsWith(lowerName, 'pulse')) 'pulse';
 				else if (StringTools.startsWith(lowerName, 'vibrate')) 'vibrate';
@@ -422,6 +435,7 @@ final class ModifierGroup {
 	}
 
 	public inline function setPercent(name:String, value:Float, player:Int = -1) {
+		playfield.state.clearPathCache();
 		__ensureModifierForValue(name);
 		__activeDirty = true;
 		final id = percents.getID(name);
@@ -472,6 +486,7 @@ final class ModifierGroup {
 	public inline function getRawValue(name:String, player:Int) return getPercent(name, player);
 
 	public function resetPercents(player:Int = -1):Void {
+		playfield.state.clearPathCache();
 		__activeDirty = true;
 		for (i in 0...__knownPercentCount) {
 			final id = __knownPercentIDs[i];
@@ -651,7 +666,7 @@ final class ModifierGroup {
 			case 'suddenglow' | 'hiddenglow':
 				1;
 			case 'spawntime':
-				2000;
+				Config.DEFAULT_SPAWN_TIME_MS;
 			case 'carouselstart' | 'carouselend':
 				Math.NaN;
 			default:

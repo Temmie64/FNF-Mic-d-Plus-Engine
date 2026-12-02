@@ -23,10 +23,10 @@ class CreditsState extends MusicBeatState
 	public var bg:FlxSprite;
 	public var descText:FlxText;
 	public var descBg:FlxSprite;
-	var intendedColor:FlxColor;
-	var colorTween:FlxTween;
-	var colorTween2:FlxTween;
-	var colorTween3:FlxTween;
+	public var intendedColor:FlxColor;
+	public var colorTween:FlxTween;
+	public var colorTween2:FlxTween;
+	public var colorTween3:FlxTween;
 	var touchHandler:TouchScrollHandler = new TouchScrollHandler();
 
 	var checker:FlxBackdrop = new FlxBackdrop(Paths.image('MicUp/Play_Checker'), flixel.util.FlxAxes.XY);
@@ -123,6 +123,13 @@ class CreditsState extends MusicBeatState
 				Language.getPhrase('states.credits.roles.theodev', 'Owner, Lead coder of Funkin Modchart'),
 				"https://github.com/TheoDevelops",
 				"FFB347"
+			],
+			[
+				"Rozebud",
+				"",
+				Language.getPhrase('states.credits.roles.rozebud', "Creator of the Chart Editor's Lil' Buddies"),
+				"https://github.com/ThatRozebudDude/FPS-Plus-Public",
+				"E08B40"
 			],
 			[
 				"AutisticLulu",
@@ -380,21 +387,13 @@ class CreditsState extends MusicBeatState
 		add(descText);
 
 		bg.color = CoolUtil.colorFromString(creditsStuff[curSelected][4]);
-		checker.color = CoolUtil.colorFromString(creditsStuff[curSelected][4]);
-		side.color = CoolUtil.colorFromString(creditsStuff[curSelected][4]);
 		intendedColor = bg.color;
 		changeSelection();
 
 		super.create();
 
-		// MusicBeatState.create() resets the Psych cameras. Attach afterwards so
-		// TouchButton never retains a stale camera when the Credits are opened.
-		addTouchPad('NONE', 'B');
+		addTouchPad('UP_DOWN', 'A_B');
 		addTouchPadCamera();
-
-		FlxG.camera.zoom = 0.6;
-		FlxG.camera.alpha = 0;
-		FlxTween.tween(FlxG.camera, {zoom: 1, alpha: 1}, 0.5, {ease: FlxEase.quartInOut});
 
 		#if MODS_ALLOWED
 		Mods.currentModDirectory = (Mods.launchedMod != null && Mods.launchedMod.length > 0) ? Mods.launchedMod : previousModDirectory;
@@ -408,9 +407,6 @@ class CreditsState extends MusicBeatState
 	{
 		super.update(elapsed);
 
-		checker.x -= -0.27 / (ClientPrefs.data.framerate / 60);
-		checker.y -= 0.63 / (ClientPrefs.data.framerate / 60);
-
 		if (FlxG.sound.music.volume < 0.7)
 		{
 			FlxG.sound.music.volume += 0.5 * elapsed;
@@ -418,8 +414,6 @@ class CreditsState extends MusicBeatState
 
 		if (!quitting)
 		{
-			if (touchHandler.update(true, true, getTouchCreditAt, onTouchCredit, function(direction:Int) changeSelection(direction)))
-				return;
 			if (creditsStuff.length > 1)
 			{
 				var shiftMult:Int = 1;
@@ -471,19 +465,12 @@ class CreditsState extends MusicBeatState
 			}
 			if (controls.BACK || (touchPad != null && touchPad.buttonB.justPressed))
 			{
-				if(colorTween != null) {
+				if (colorTween != null)
 					colorTween.cancel();
-					colorTween2.cancel();
-					colorTween3.cancel();
-				}
 
 				FlxG.sound.play(Paths.sound('cancelMenu'));
-				FlxTween.tween(FlxG.camera, { zoom: 2}, 0.4, { ease: FlxEase.expoIn});
-				FlxTween.tween(bg, { y: 0-bg.height}, 0.4, { ease: FlxEase.expoIn });
-				FlxTween.tween(side, { alpha:0}, 0.4, { ease: FlxEase.quartInOut});
-				FlxTween.tween(checker, { alpha:0}, 0.4, { ease: FlxEase.quartInOut});
 				quitting = true;
-				MusicBeatState.switchState(backend.ScriptableState.tryCreate('MainMenuState', new MainMenuState()));
+				MusicBeatState.switchState(MainMenuStateSelector.create());
 			}
 		}
 
@@ -511,7 +498,8 @@ class CreditsState extends MusicBeatState
 	function getTouchCreditAt(x:Float, y:Float):Int
 	{
 		for (index => item in grpOptions.members)
-			if (item != null && !unselectableCheck(index) && x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height)
+			if (item != null && !unselectableCheck(index) && x >= 0 && x <= FlxG.width
+				&& y >= item.y - 18 && y <= item.y + Math.max(item.height, 68) + 18)
 				return index;
 		return TouchScrollHandler.NO_TARGET;
 	}
@@ -538,21 +526,14 @@ class CreditsState extends MusicBeatState
 		while (unselectableCheck(curSelected));
 
 		var newColor:FlxColor = CoolUtil.colorFromString(creditsStuff[curSelected][4]);
-		if(newColor != intendedColor) {
-			if(colorTween != null) {
-				colorTween.cancel();
-				colorTween2.cancel();
-				colorTween3.cancel();
-			}
+		if (newColor != intendedColor)
+		{
 			intendedColor = newColor;
-			colorTween3 = FlxTween.color(side, 1, bg.color, intendedColor);
-			colorTween2 = FlxTween.color(checker, 1, bg.color, intendedColor);
-			colorTween = FlxTween.color(bg, 1, bg.color, intendedColor, {
-				onComplete: function(twn:FlxTween) {
-					colorTween = null;
-					colorTween2 = null;
-					colorTween3 = null;
-				}
+			if (colorTween != null)
+				colorTween.cancel();
+
+			colorTween = FlxTween.color(bg, 0.8, bg.color, intendedColor, {
+				onComplete: function(twn:FlxTween) colorTween = null
 			});
 		}
 
@@ -623,3 +604,4 @@ class CreditsState extends MusicBeatState
 		return creditsStuff[num].length <= 1;
 	}
 }
+

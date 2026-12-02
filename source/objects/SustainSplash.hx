@@ -16,6 +16,9 @@ class SustainSplash extends FlxSprite
 	var loadedLane:Int = -1;
 	var atlasScaleX:Float = 1;
 	var atlasScaleY:Float = 1;
+	var baseOffsetX:Float = 106.25;
+	var baseOffsetY:Float = 100;
+	var opponentHold:Bool = false;
 
 	public function new():Void
 	{
@@ -102,10 +105,33 @@ class SustainSplash extends FlxSprite
 
 	override function update(elapsed)
 	{
+		// A hold may cross BPM changes or a playback-rate change. Adjust the
+		// looping animation without restarting it or changing its current frame.
+		if (alive && animation.curAnim != null && animation.curAnim.name == 'hold')
+			animation.curAnim.frameRate = currentHoldFrameRate();
 		super.update(elapsed);
+		if (strumNote != null && (!strumNote.exists || strumNote.scale == null || strumNote.scrollFactor == null))
+		{
+			strumNote = null;
+			if (timer != null) timer.cancel();
+			timer = null;
+			kill();
+			return;
+		}
+		// Opponent covers have a deliberately smaller state machine than player
+		// covers: they may only render the looping body.  A recycled sprite (or a
+		// script that changes its animation) must never leak a start/end frame into
+		// the modchart renderer, which does not consult FlxSprite.visible.
+		if (opponentHold && alive && animation.curAnim?.name != 'hold')
+			playHoldLoop();
 
 		if (strumNote != null)
 		{
+			var parentCameras = strumNote.cameras;
+			if ((parentCameras == null || parentCameras.length == 0) && PlayState.instance != null && PlayState.instance.grpHoldSplashes != null)
+				parentCameras = PlayState.instance.grpHoldSplashes.cameras;
+			if (cameras != parentCameras)
+				cameras = parentCameras;
 			syncToStrumLayout();
 
 			if (ClientPrefs.data.hideSustainSplash)
@@ -126,20 +152,67 @@ class SustainSplash extends FlxSprite
 
 	function syncToStrumLayout():Void
 	{
-		if (strumNote == null)
+		if (strumNote == null || !strumNote.exists || strumNote.scale == null || strumNote.scrollFactor == null)
 			return;
 
-		var lineScale:Float = strumNote.layoutScale;
-		if (!Math.isFinite(lineScale) || lineScale <= 0)
-			lineScale = 1;
-		var targetScaleX:Float = atlasScaleX * lineScale;
-		var targetScaleY:Float = atlasScaleY * lineScale;
+		// Lua modcharts often change strum.scale directly. layoutScale only tracks
+		// the engine's StrumLine layout, so it would leave this cover at its old size.
+		var baseStrumScale:Float = PlayState.isPixelStage ? PlayState.daPixelZoom : 0.7;
+		var lineScaleX:Float = Math.isFinite(strumNote.scale.x) && strumNote.scale.x > 0 ? strumNote.scale.x / baseStrumScale : strumNote.layoutScale;
+		var lineScaleY:Float = Math.isFinite(strumNote.scale.y) && strumNote.scale.y > 0 ? strumNote.scale.y / baseStrumScale : strumNote.layoutScale;
+		if (!Math.isFinite(lineScaleX) || lineScaleX <= 0) lineScaleX = 1;
+		if (!Math.isFinite(lineScaleY) || lineScaleY <= 0) lineScaleY = 1;
+		var targetScaleX:Float = atlasScaleX * lineScaleX;
+		var targetScaleY:Float = atlasScaleY * lineScaleY;
 		if (Math.abs(scale.x - targetScaleX) > 0.0001 || Math.abs(scale.y - targetScaleY) > 0.0001)
 		{
 			scale.set(targetScaleX, targetScaleY);
 			updateHitbox();
 		}
+		// Pixel hold-cover frames change from a 46x36 end frame to 14x9/16x10
+		// start/loop frames. Keep their origin current or each phase inherits the
+		// previous frame's geometry and jumps away from the receptor.
+		if (PlayState.isPixelStage)
+			updateHitbox();
 		setPosition(strumNote.x, strumNote.y);
+		// Flixel applies offset after scaling the frame. Scale only the distance
+		// from the frame origin, otherwise scaled receptors pull the cover away
+		// from their anchor instead of keeping it attached.
+		if (PlayState.isPixelStage)
+		{
+			// Pixel covers are authored around the receptor centre, unlike the
+			// desktop atlas that needs its historical visual offset.
+			offset.set(origin.x - strumNote.width * 0.5, origin.y - strumNote.height * 0.5);
+		}
+		else
+		{
+			offset.set(origin.x + (baseOffsetX - origin.x) * lineScaleX,
+				origin.y + (baseOffsetY - origin.y) * lineScaleY);
+		}
+		angle = strumNote.direction - 90 + (strumNote.downScroll ? 180 : 0);
+		if (angle != 0)
+		{
+			final radians = angle * Math.PI / 180;
+			final cos = Math.cos(radians);
+			final sin = Math.sin(radians);
+			final dx = strumNote.width * 0.5 - (origin.x - offset.x);
+			final dy = strumNote.height * 0.5 - (origin.y - offset.y);
+			x += dx - (cos * dx - sin * dy);
+			y += dy - (sin * dx + cos * dy);
+		}
+		scrollFactor.set(strumNote.scrollFactor.x, strumNote.scrollFactor.y);
+	}
+
+	public inline function refreshStrumTransform():Void
+		syncToStrumLayout();
+
+	static function currentHoldFrameRate():Float
+	{
+		var bpm = Conductor.getBPMFromSeconds(Conductor.songPosition).bpm;
+		if (!Math.isFinite(bpm) || bpm <= 0) bpm = 100;
+		var rate = PlayState.instance != null ? PlayState.instance.playbackRate : 1;
+		if (!Math.isFinite(rate) || rate <= 0) rate = 1;
+		return Math.max(1, 24 * bpm / 100 * rate);
 	}
 
 	function playHoldLoop():Void
@@ -147,11 +220,11 @@ class SustainSplash extends FlxSprite
 		if (!alive || animation.curAnim?.name == 'holdEnd')
 			return;
 
-		animation.finishCallback = null;
+		clearHoldCallbacks();
 		animation.play('hold', true, false, 0);
 		if (animation.curAnim != null)
 		{
-			animation.curAnim.frameRate = frameRate;
+			animation.curAnim.frameRate = currentHoldFrameRate();
 			animation.curAnim.looped = true;
 		}
 		// Atlas animations do not necessarily share the same source size/offset.
@@ -161,22 +234,51 @@ class SustainSplash extends FlxSprite
 		refreshHoldClip();
 	}
 
+	function clearHoldCallbacks():Void
+	{
+		animation.onFinish.remove(onHoldStartFinished);
+		animation.onFinish.remove(onHoldEndFinished);
+	}
+
+	function onHoldStartFinished(name:String):Void
+	{
+		if (name == 'holdStart') playHoldLoop();
+	}
+
+	function onHoldEndFinished(name:String):Void
+	{
+		x = -50000;
+		kill();
+	}
+
 	inline function refreshHoldClip():Void
 	{
+		// Do not crop hold covers. Pixel atlas frames are very small and the old
+		// negative-Y RGB crop clipped their complete render on the Android native
+		// path, making pixel sustain splashes disappear.
 		clipRect = null;
-		// The classic (non-RGB) atlas has trimmed frames with negative frame
-		// offsets. A sprite clip rect is applied before those offsets by the
-		// native FlxSprite renderer, so it erases holdStart/hold entirely. The
-		// modchart renderer does not use this clip rect, which is why the bug was
-		// only visible without a manager. RGB keeps its existing clipping path.
-		if (Note.usesRGBShader())
-			clipRect = new flixel.math.FlxRect(0, !PlayState.isPixelStage ? 0 : -210, frameWidth, frameHeight);
 	}
 
 	public function finishHold():Void
 	{
 		if (!alive || animation.curAnim?.name == 'holdEnd')
 			return;
+		// Opponent covers never use the player release punctuation.  Finishing an
+		// opponent hold means removing it immediately, rather than exposing the
+		// final hold-end frame for a tick.
+		if (opponentHold)
+		{
+			if (timer != null)
+			{
+				timer.cancel();
+				timer = null;
+			}
+			visible = false;
+			alpha = 0;
+			x = -50000;
+			kill();
+			return;
+		}
 
 		if (timer != null)
 		{
@@ -185,23 +287,19 @@ class SustainSplash extends FlxSprite
 		}
 
 		clipRect = null;
-		animation.finishCallback = null;
+		clearHoldCallbacks();
 		animation.play('holdEnd', true, false, 0);
 		if (animation.curAnim != null)
 		{
 			animation.curAnim.looped = false;
 			animation.curAnim.frameRate = 24;
 		}
-		animation.finishCallback = (_:Dynamic) ->
-		{
-			x = -50000;
-			kill();
-		};
+		animation.onFinish.add(onHoldEndFinished);
 	}
 
 	public function setupSusSplash(strum:StrumNote, daNote:Note, ?playbackRate:Float = 1):Void
 	{
-		if (ClientPrefs.data.hideSustainSplash || strum == null || daNote == null || !loadHoldCover(daNote.noteData))
+		if (ClientPrefs.data.hideSustainSplash || strum == null || !strum.exists || strum.scale == null || strum.scrollFactor == null || daNote == null || !loadHoldCover(daNote.noteData))
 		{
 			visible = false;
 			alpha = 0;
@@ -216,21 +314,28 @@ class SustainSplash extends FlxSprite
 		final splashDisabled:Bool = root.noteSplashData.disabled;
 
 		strumNote = strum;
+		// Opponent holds are ambience behind the receptors. Psych-style charts
+		// expect their cover to stay in its loop; only the player gets the
+		// start/end punctuation tied to press and release.
+		opponentHold = !root.mustPress;
 		syncToStrumLayout();
 		visible = true;
 		active = true;
-		animation.finishCallback = null;
-		animation.play('holdStart', true, false, 0);
-		if (animation.curAnim != null)
+		clearHoldCallbacks();
+		if (opponentHold)
 		{
-			animation.curAnim.frameRate = 24;
-			animation.curAnim.looped = false;
+			playHoldLoop();
 		}
-		animation.finishCallback = (name:Dynamic) ->
+		else
 		{
-			if (name == 'holdStart')
-				playHoldLoop();
-		};
+			animation.play('holdStart', true, false, 0);
+			if (animation.curAnim != null)
+			{
+				animation.curAnim.frameRate = 24;
+				animation.curAnim.looped = false;
+			}
+			animation.onFinish.add(onHoldStartFinished);
+		}
 		refreshHoldClip();
 
 		if (!Note.usesRGBShader())
@@ -238,19 +343,29 @@ class SustainSplash extends FlxSprite
 			shader = colorSwap.shader;
 			Note.applyHSVToColorSwap(colorSwap, daNote.noteData);
 		}
-		else if (daNote.rgbShader != null && daNote.rgbShader.enabled && daNote.shader != null)
+		else if (daNote.rgbShader != null && daNote.rgbShader.enabled && daNote.rgbShader.parent != null)
 		{
-			shader = new objects.NoteSplash.PixelSplashShaderRef().shader;
-			shader.data.r.value = daNote.shader.data.r.value;
-			shader.data.g.value = daNote.shader.data.g.value;
-			shader.data.b.value = daNote.shader.data.b.value;
-			shader.data.mult.value = daNote.shader.data.mult.value;
+			var holdShader = new objects.NoteSplash.PixelSplashShaderRef();
+			// The pixel hold-cover atlas is already authored at the pixel UI scale
+			// and this sprite is enlarged by daPixelZoom. PixelSplashShaderRef
+			// defaults to a 6x6 sample block on pixel stages, which applies that
+			// enlargement a second time and turns each source pixel into a 36px block.
+			// Keep the RGB palette transform but sample the cover at native texels.
+			holdShader.pixelAmount = 1;
+			shader = holdShader.shader;
+			final palette = daNote.rgbShader.parent.shader;
+			holdShader.shader.r.value = palette.r.value;
+			holdShader.shader.g.value = palette.g.value;
+			holdShader.shader.b.value = palette.b.value;
+			holdShader.shader.mult.value = palette.mult.value;
 		}
 		else
 			shader = null;
 
 		alpha = strum.alpha;
-		offset.set(PlayState.isPixelStage ? 112.5 : 106.25, 100);
+		baseOffsetX = PlayState.isPixelStage ? 112.5 : 106.25;
+		baseOffsetY = 100;
+		syncToStrumLayout();
 
 		if (timer != null)
 			timer.cancel();
@@ -258,7 +373,7 @@ class SustainSplash extends FlxSprite
 		timer = new FlxTimer().start(timeThingy, (idk:FlxTimer) ->
 			{
 				timer = null;
-				if (!splashDisabled && animation != null && !ClientPrefs.data.hideSustainSplash)
+				if (!opponentHold && !splashDisabled && animation != null && !ClientPrefs.data.hideSustainSplash)
 				{
 					alpha = strumNote != null ? strumNote.alpha : 1;
 					finishHold();

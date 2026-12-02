@@ -10,48 +10,36 @@ class MobileScaleMode extends BaseScaleMode
 {
 	public static var allowInfinityDisplay(default, set):Bool = true;
 
-	public static var baseWidth(default, null):Float  = 1280;
-	public static var baseHeight(default, null):Float = 720;
-
 	public static var onGameSizeChanged(default, null):FlxSignal = new FlxSignal();
 
-	public static inline function getBaseRatio():Float return baseWidth / baseHeight;
-
-	public static inline function getSafeWidth():Float
-	{
-		var s = Math.min(FlxG.width / baseWidth, FlxG.height / baseHeight);
-		return baseWidth * s;
-	}
-
-	public static inline function getSafeHeight():Float
-	{
-		var s = Math.min(FlxG.width / baseWidth, FlxG.height / baseHeight);
-		return baseHeight * s;
-	}
-
-	public static inline function getHorizontalOffset():Float return (FlxG.width  - getSafeWidth())  / 2;
-	public static inline function getVerticalOffset():Float   return (FlxG.height - getSafeHeight()) / 2;
-
-	public static inline function safeX(x:Float):Float return x + getHorizontalOffset();
-	public static inline function safeY(y:Float):Float return y + getVerticalOffset();
+	public static inline function getSafeWidth():Float return FlxG.width;
+	public static inline function getSafeHeight():Float return FlxG.height;
+	public static inline function getScreenWidth():Float return FlxG.width;
+	public static inline function getScreenHeight():Float return FlxG.height;
+	public static inline function getHorizontalOffset():Float return 0;
+	public static inline function getVerticalOffset():Float return 0;
+	public static inline function safeX(x:Float):Float return x;
+	public static inline function safeY(y:Float):Float return y;
 
 	public static inline function safeCenterX(width:Float):Float  return (FlxG.width  - width)  / 2;
 	public static inline function safeCenterY(height:Float):Float return (FlxG.height - height) / 2;
 
 	override function updateGameSize(Width:Int, Height:Int):Void
 	{
+		// Android can briefly report a zero-sized surface while backgrounding.
+		// Dividing by that value poisons the scale mode with NaN/Infinity and the
+		// resumed game keeps running behind a black renderer.
+		if (Width <= 0 || Height <= 0)
+			return;
 		if (ClientPrefs.data.infinityDisplay && allowInfinityDisplay)
-		{
-			var scale:Float = Math.min(Width / baseWidth, Height / baseHeight);
-			gameSize.x = Math.floor(Width  / scale);
-			gameSize.y = Math.floor(Height / scale);
-		}
+			super.updateGameSize(Width, Height);
 		else
 		{
-			var ratio:Float = baseWidth / baseHeight;
+			var ratio:Float = FlxG.width / FlxG.height;
 			var realRatio:Float = Width / Height;
 
-			if (realRatio < ratio)
+			var scaleY:Bool = realRatio < ratio;
+			if (scaleY)
 			{
 				gameSize.x = Width;
 				gameSize.y = Math.floor(gameSize.x / ratio);
@@ -63,10 +51,13 @@ class MobileScaleMode extends BaseScaleMode
 			}
 		}
 
-		for (cam in FlxG.cameras.list)
-			cam.setSize(Std.int(gameSize.x), Std.int(gameSize.y));
-
 		onGameSizeChanged.dispatch();
+	}
+
+	public static function refreshAfterFocus():Void
+	{
+		if (FlxG.scaleMode is MobileScaleMode && FlxG.width > 0 && FlxG.height > 0)
+			FlxG.scaleMode = new MobileScaleMode();
 	}
 
 	override function updateGamePosition():Void

@@ -3,9 +3,7 @@
   "code": "es-LA",
   "name": "Español (Latinoamérica)",
   "version": 2,
-  "fallback": [
-    "en-US"
-  ],
+  "fallback": ["en-US"],
   "bundles": [
     "global.json",
     "assets.json",
@@ -51,6 +49,7 @@
     "states/results.json",
     "states/mods_menu.json",
     "states/loading.json",
+    "states/discord.json",
     "states/playstate.json"
   ],
   "assets": [

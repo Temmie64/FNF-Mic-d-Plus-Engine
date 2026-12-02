@@ -28,19 +28,19 @@ class PsychUISlider extends FlxSpriteGroup {
 		bar.color = mainColor;
 		add(bar);
 
-		minText = new FlxText(0, 0, 80, '', 8);
+		minText = new EditorText(0, 0, 80, '', 8);
 		minText.alignment = CENTER;
 		minText.color = mainColor;
 		add(minText);
-		maxText = new FlxText(0, 0, 80, '', 8);
+		maxText = new EditorText(0, 0, 80, '', 8);
 		maxText.alignment = CENTER;
 		maxText.color = mainColor;
 		add(maxText);
-		valueText = new FlxText(0, 0, 80, '', 8);
+		valueText = new EditorText(0, 0, 80, '', 8);
 		valueText.alignment = CENTER;
 		valueText.color = handleColor;
 		add(valueText);
-		labelText = new FlxText(0, 0, wid, '', 8);
+		labelText = new EditorText(0, 0, wid, '', 8);
 		labelText.alignment = CENTER;
 		add(labelText);
 
@@ -72,7 +72,7 @@ class PsychUISlider extends FlxSpriteGroup {
 			if (movingHandle) {
 				var point:FlxPoint = getScreenPosition(null, camera);
 				var lastValue:Float = FlxMath.roundDecimal(value, decimals);
-				value = Math.max(min, Math.min(max, FlxMath.remapToRange(FlxG.mouse.getPositionInCameraView(camera).x, bar.x, bar.x + bar.width, min, max)));
+				value = Math.max(min, Math.min(max, FlxMath.remapToRange(FlxG.mouse.getViewPosition(camera).x, bar.x, bar.x + bar.width, min, max)));
 				if (this.onChange != null && lastValue != value) {
 					this.onChange(FlxMath.roundDecimal(value, decimals));
 					if (broadcastSliderEvent)
