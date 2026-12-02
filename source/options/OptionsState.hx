@@ -3,10 +3,6 @@ package options;
 import states.MainMenuStateSelector;
 import backend.StageData;
 import mobile.input.TouchScrollHandler;
-import flixel.util.FlxSpriteUtil;
-import flixel.util.FlxAxes;
-import flixel.addons.display.FlxBackdrop;
-import flixel.util.FlxGradient;
 
 class OptionsState extends MusicBeatState
 {
@@ -167,10 +163,6 @@ class OptionsState extends MusicBeatState
 
 	var selectorLeft:Alphabet;
 	var selectorRight:Alphabet;
-	var bg:FlxSprite;
-	var checker:FlxBackdrop = new FlxBackdrop(Paths.image('MicUp/Free_Checker'), flixel.util.FlxAxes.XY);
-	var gradientBar:FlxSprite = FlxGradient.createGradientFlxSprite(Math.round(FlxG.width),512, [0x00ff0000, 0x55FFBDF8, 0xAAFFFDF3], 1, 90, true);
-	var side:FlxSprite;
 
 	override function create()
 	{
@@ -179,30 +171,13 @@ class OptionsState extends MusicBeatState
 		#end
 		OptionsMenuTheme.syncAccent();
 
-		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
+		var bg:FlxSprite = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.color = 0xFFea71fd;
 		bg.updateHitbox();
 
 		bg.screenCenter();
 		add(bg);
-
-		gradientBar.y = FlxG.height - gradientBar.height;
-		add(gradientBar);
-		gradientBar.scrollFactor.set(0, 0);
-
-		add(checker);
-		checker.color = isPlusStyle() ? OptionsMenuTheme.current().accent : 0xFFea71fd;
-		checker.scrollFactor.set(0, 0.07);
-
-		side = new FlxSprite(0).loadGraphic(Paths.image('MicUp/Options_Side'));
-		side.scrollFactor.x = 0;
-		side.scrollFactor.y = 0;
-		side.antialiasing = true;
-		side.color = isPlusStyle() ? OptionsMenuTheme.current().accent : 0xFFea71fd;
-		side.screenCenter();
-		// side.flipX = true;
-		add(side);
 
 		if (controls.mobileC)
 		{
@@ -295,9 +270,6 @@ class OptionsState extends MusicBeatState
 	{
 		super.update(elapsed);
 
-		checker.x -= -0.27 / (ClientPrefs.data.framerate / 60);
-		checker.y -= 0.63 / (ClientPrefs.data.framerate / 60);
-
 		lerpSelected = FlxMath.lerp(curSelected, lerpSelected, Math.exp(-elapsed * 9.6));
 
 		for (num => item in grpOptions.members)
@@ -386,7 +358,7 @@ class OptionsState extends MusicBeatState
 				else
 				{
 					clearSubstateTransition();
-					MusicBeatState.switchState(MainMenuStateSelector.create());
+					MusicBeatState.switchState(backend.MenuReturnState.takeOptionsReturn());
 				}
 			}
 			else if (controls.ACCEPT && options != null && options.length > 0)

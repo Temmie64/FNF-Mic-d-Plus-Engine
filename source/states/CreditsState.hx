@@ -7,9 +7,6 @@ import flixel.math.FlxMath;
 import flixel.text.FlxText;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
-import flixel.util.FlxAxes;
-import flixel.addons.display.FlxBackdrop;
-import flixel.util.FlxGradient;
 import mobile.input.TouchScrollHandler;
 
 class CreditsState extends MusicBeatState
@@ -25,13 +22,7 @@ class CreditsState extends MusicBeatState
 	public var descBg:FlxSprite;
 	public var intendedColor:FlxColor;
 	public var colorTween:FlxTween;
-	public var colorTween2:FlxTween;
-	public var colorTween3:FlxTween;
 	var touchHandler:TouchScrollHandler = new TouchScrollHandler();
-
-	var checker:FlxBackdrop = new FlxBackdrop(Paths.image('MicUp/Play_Checker'), flixel.util.FlxAxes.XY);
-	var gradientBar:FlxSprite = FlxGradient.createGradientFlxSprite(Math.round(FlxG.width),512, [0x00ff0000, 0x55FFBDF8, 0xAAFFFDF3], 1, 90, true);
-	var side:FlxSprite;
 
 	public var offsetThing:Float = -75;
 
@@ -62,20 +53,6 @@ class CreditsState extends MusicBeatState
 		add(bg);
 		bg.screenCenter();
 
-		gradientBar.y = FlxG.height - gradientBar.height;
-		add(gradientBar);
-		gradientBar.scrollFactor.set(0, 0);
-
-		add(checker);
-		checker.scrollFactor.set(0, 0.07);
-
-		side = new FlxSprite(0).loadGraphic(Paths.image('MicUp/credBottom'));
-		side.scrollFactor.x = 0;
-		side.scrollFactor.y = 0;
-		side.antialiasing = true;
-		side.screenCenter();
-		add(side);
-
 		grpOptions = new FlxTypedGroup<Alphabet>();
 		add(grpOptions);
 
@@ -86,15 +63,6 @@ class CreditsState extends MusicBeatState
 
 		var defaultList:Array<Array<String>> = [
 			// Name - Icon name - Description - Link - BG Color
-			["Mic'd Plus Creator"],
-			[
-				"The One from 2005",
-				"2005",
-				"The one who made Mic'd Plus",
-				"https://github.com/Temmie64",
-				"9EFFAF"
-			],
-			[''],
 			[Language.getPhrase('states.credits.sections.plus_engine', 'Plus Engine Team')],
 			[
 				'Lenin Asto',
@@ -137,31 +105,6 @@ class CreditsState extends MusicBeatState
 				Language.getPhrase('states.credits.roles.autistic_lulu', 'Psych Engine 1.0.x fixes and maintenance'),
 				"https://github.com/MeguminBOT/FNF-PsychEngine",
 				"C7A0FF"
-			],
-			[''],
-			["Operation's up Team"],
-			[
-				"barlizark",
-				"bar",
-				"Created Operation's up, The asset to use for Mic'd Plus",
-				"https://www.youtube.com/channel/UCfiTpCk8BuY__IpMckKrt-g",
-				"D43B0C"
-			],
-			[
-				"IceTom",
-				"tomska",
-				"additional programmer",
-				"https://www.youtube.com/channel/UC_2h5mOIQMis_6BXaKd_PzQ",
-				"FFFFFF"
-			],
-			[''],
-			["Mic'd Up Creator"],
-			[
-				"Verwex",
-				"verwex",
-				"Created Mic'd up, The engine that Operation's up is based off of and use for the Mic'd Plus",
-				"https://github.com/Verwex",
-				"A3DBFF"
 			],
 			[''],
 			[Language.getPhrase('states.credits.sections.mobile', 'Mobile Porting Team')],

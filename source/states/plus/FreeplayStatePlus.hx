@@ -1416,7 +1416,7 @@ class FreeplayStatePlus extends MusicBeatState
 				}
 				playFreeplayMenuMusic(0.7);
 				stopMusicPlay = true;
-				MusicBeatState.switchState(backend.ScriptableState.tryCreate('PlaySelectionState', new PlaySelectionState()));
+				MusicBeatState.switchState(MainMenuStateSelector.create());
 			}
 		}
 
