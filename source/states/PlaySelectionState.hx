@@ -17,6 +17,8 @@ import flixel.util.FlxAxes;
 import states.mode.MenuModifiers;
 import states.mode.MenuMarathon;
 import states.mode.MenuSurvival;
+import states.mode.NotAvailableState;
+import states.mode.MenuEndless;
 
 using StringTools;
 

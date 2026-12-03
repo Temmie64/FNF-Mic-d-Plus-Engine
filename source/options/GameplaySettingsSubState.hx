@@ -194,5 +194,14 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 		if (ClientPrefs.data.gameOverVibration)
 			lime.ui.Haptic.vibrate(0, 500);
 	}
+
+	function onChangeHitsoundVolume()
+	{
+		if (ClientPrefs.data.hitsoundVolume <= 0 || ClientPrefs.data.hitsoundType == 'none')
+			return;
+
+		var hitSoundString:String = ClientPrefs.data.hitsoundType;
+		FlxG.sound.play(Paths.sound('hitsounds/${hitSoundString.toLowerCase()}'), ClientPrefs.data.hitsoundVolume);
+	}
 }
 
