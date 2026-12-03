@@ -17,10 +17,10 @@ $numericVersion = ($parts -join '.') + '.0'
 $shortCommit = if ($env:GITHUB_SHA) { $env:GITHUB_SHA.Substring(0, [Math]::Min(7, $env:GITHUB_SHA.Length)) } else { 'local' }
 $fields = @{
     CompanyName = 'LeninAsto'
-    FileDescription = "Friday Night Funkin': Plus Engine"
-    InternalName = 'PlusEngine'
-    OriginalFilename = 'PlusEngine.exe'
-    ProductName = "Friday Night Funkin': Plus Engine"
+    FileDescription = "Friday Night Funkin': Mic'd Plus Engine"
+    InternalName = "Mic'dPlusEngine"
+    OriginalFilename = "Mic'dPlusEngine.exe"
+    ProductName = "Friday Night Funkin': Mic'd Plus Engine"
     LegalCopyright = 'Plus Engine contributors; see LICENSE and project notices'
     Comments = "Build: $Version; commit: $shortCommit"
 }
