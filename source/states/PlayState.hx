@@ -571,7 +571,7 @@ class PlayState extends MusicBeatState
 		if (isEndless && SONG == null)
 		{
 			FlxG.sound.playMusic(Paths.music('freakyMenu'));
-			MusicBeatState.switchState(new mode.MenuEndless());
+			MusicBeatState.switchState(new MenuEndless());
 			return;
 		}
 
@@ -4678,7 +4678,7 @@ class PlayState extends MusicBeatState
 			{
 				SONG = previousSong;
 				FlxG.sound.playMusic(Paths.music('freakyMenu'));
-				MusicBeatState.switchState(new mode.MenuEndless());
+				MusicBeatState.switchState(new MenuEndless());
 				return;
 			}
 
