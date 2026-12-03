@@ -199,7 +199,7 @@ class OptionsState extends MusicBeatState
 		side.scrollFactor.x = 0;
 		side.scrollFactor.y = 0;
 		side.antialiasing = true;
-		side.color = 0xFFea71fd
+		side.color = 0xFFea71fd;
 		side.screenCenter();
 		// side.flipX = true;
 		add(side);
