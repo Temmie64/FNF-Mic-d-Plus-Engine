@@ -526,7 +526,7 @@ class PlayState extends MusicBeatState
 			sustainWiggle.effectType = shaders.WiggleEffect.WiggleEffectType.DREAMY;
 			sustainWiggle.waveFrequency = 0;
 			sustainWiggle.waveSpeed = 1.8;
-			camSus.setFilters([new ShaderFilter(sustainWiggle.shader)]);
+			camSus.filters = [new ShaderFilter(sustainWiggle.shader)];
 			FlxG.cameras.add(camSus, false);
 		}
 		#end
