@@ -17,7 +17,7 @@ import flixel.util.FlxAxes;
 import states.mode.MenuModifiers;
 import states.mode.MenuMarathon;
 import states.mode.MenuSurvival;
-import states.mode.NotAvailableState;
+import states.mode.NotAvalibleState;
 import states.mode.MenuEndless;
 
 using StringTools;
@@ -218,7 +218,7 @@ class PlaySelectionState extends MusicBeatState
 										DiscordClient.changePresence("Am bored, so I freeplay.",  null);
 										#end
 								case 'modifier':
-										FlxG.switchState(new NotAvailableState());
+										FlxG.switchState(new NotAvalibleState());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("Going to the modifiers menu.",  null);
 										#end
