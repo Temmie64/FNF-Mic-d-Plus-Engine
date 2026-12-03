@@ -193,7 +193,7 @@ class Survival_Substate extends MusicBeatSubstate
                 FlxTween.tween(FlxG.camera, { 'zoom': 0.6, 'alpha': 0}, 0.5, { ease: FlxEase.expoIn});
 				new FlxTimer().start(0.6, function(tmr:FlxTimer)
                 {
-                    FlxG.switchState(new PlaySelection());
+                    FlxG.switchState(new PlaySelectionState());
                 });
 		}
 	}

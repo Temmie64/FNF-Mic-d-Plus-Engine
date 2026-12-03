@@ -216,22 +216,22 @@ class PlaySelectionState extends MusicBeatState
 										DiscordClient.changePresence("Am bored, so I freeplay.",  null);
 										#end
 								case 'modifier':
-										FlxG.switchState(new mode.NotAvailableState());
+										FlxG.switchState(new NotAvailableState());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("Going to the modifiers menu.",  null);
 										#end
 								case 'marathon':
-										MusicBeatState.switchState(new mode.MenuMarathon());
+										MusicBeatState.switchState(new MenuMarathon());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("I wanna make a marathon.",  null);
 										#end
 								case 'survival':
-										MusicBeatState.switchState(new mode.MenuSurvival());
+										MusicBeatState.switchState(new MenuSurvival());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("This feels like Total Drama Island already.",  null);
 										#end
 								case 'endless':
-										MusicBeatState.switchState(new mode.MenuEndless());
+										MusicBeatState.switchState(new MenuEndless());
 										#if DISCORD_ALLOWED
 										DiscordClient.changePresence("Endless easy SMM2 moment.",  null);
 										#end
