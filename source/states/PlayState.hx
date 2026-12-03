@@ -45,6 +45,7 @@ import states.play.RatingNames;
 import states.mode.MenuModifiers;
 import states.mode.MenuMarathon;
 import states.mode.MenuSurvival;
+import states.mode.MenuEndless;
 import mobile.backend.MobileScaleMode;
 #if windows
 import states.play.WindowBorderPulse;
