@@ -13,7 +13,7 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.math.FlxMath;
-import substates.ModifierVariables;
+import substates.micup.ModifierVariables;
 import substates.micup.Substate_Preset;
 
 using StringTools;
