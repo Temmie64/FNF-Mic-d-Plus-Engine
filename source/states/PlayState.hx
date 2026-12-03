@@ -42,6 +42,9 @@ import states.play.JudgementCounter;
 import states.play.NoteSplashHelper;
 import states.play.PlayModes;
 import states.play.RatingNames;
+import states.mode.MenuModifiers;
+import states.mode.MenuMarathon;
+import states.mode.MenuSurvival;
 import mobile.backend.MobileScaleMode;
 #if windows
 import states.play.WindowBorderPulse;
