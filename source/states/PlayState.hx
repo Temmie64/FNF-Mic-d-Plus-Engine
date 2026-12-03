@@ -4591,9 +4591,9 @@ class PlayState extends MusicBeatState
 					storyFolderPlaylist.remove(storyFolderPlaylist[0]);
 
 				if (isMarathon)
-					mode.MenuMarathon.saveCurrent();
+					MenuMarathon.saveCurrent();
 				else
-					mode.MenuSurvival.saveCurrent();
+					MenuSurvival.saveCurrent();
 
 				if (storyPlaylist.length == 0)
 				{
@@ -4606,9 +4606,9 @@ class PlayState extends MusicBeatState
 					FlxG.sound.music.stop();
 					FlxG.sound.playMusic(Paths.music('freakyMenu'));
 					if (isMarathon)
-						MusicBeatState.switchState(new mode.MenuMarathon());
+						MusicBeatState.switchState(new mMenuMarathon());
 					else
-						MusicBeatState.switchState(new mode.MenuSurvival());
+						MusicBeatState.switchState(new MenuSurvival());
 				}
 				else
 					loadNextModeSong();
@@ -4723,9 +4723,9 @@ class PlayState extends MusicBeatState
 				trace('Could not load $difficultyName chart for $nextSong in $Mods.currentModDirectory');
 				FlxG.sound.playMusic(Paths.music('freakyMenu'));
 				if (isMarathon)
-					MusicBeatState.switchState(new mode.MenuMarathon());
+					MusicBeatState.switchState(new MenuMarathon());
 				else
-					MusicBeatState.switchState(new mode.MenuSurvival());
+					MusicBeatState.switchState(new MenuSurvival());
 				return;
 			}
 		}
