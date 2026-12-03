@@ -14,6 +14,9 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.math.FlxMath;
 import flixel.util.FlxAxes;
+import states.mode.MenuModifiers;
+import states.mode.MenuMarathon;
+import states.mode.MenuSurvival;
 
 using StringTools;
 
