@@ -108,6 +108,7 @@
 	<haxedef name="FLX_HEALTH" />
 	<haxelib name="flixel" version="git"/>
 	<haxelib name="flixel-addons" version="git"/>
+	<haxelib name="flixel-ui" version="2.6.5"/>
 	<haxelib name="away3d" version="git" if="desktop || mobile"/>
 	<haxelib name="jsonmod" version="1.2.0"/>
 	<haxelib name="moonchart" unless="mac | ios"/>

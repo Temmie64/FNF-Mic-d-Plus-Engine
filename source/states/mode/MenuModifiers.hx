@@ -310,7 +310,7 @@ class MenuModifiers extends MusicBeatState
 
 					FlxG.sound.play(Paths.sound('confirmMenu'), 100);
 
-					FlxG.state.openSubState(new micup.Substate_Preset());
+					FlxG.state.openSubState(new Substate_Preset());
 				}
 			}
 

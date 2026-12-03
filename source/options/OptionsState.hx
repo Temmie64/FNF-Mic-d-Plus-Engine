@@ -192,14 +192,14 @@ class OptionsState extends MusicBeatState
 		gradientBar.scrollFactor.set(0, 0);
 
 		add(checker);
-		checker.color = isPlusStyle() ? OptionsMenuTheme.current().accent : 0xFFea71fd;
+		checker.color = 0xFFea71fd
 		checker.scrollFactor.set(0, 0.07);
 
 		side = new FlxSprite(0).loadGraphic(Paths.image('MicUp/Options_Side'));
 		side.scrollFactor.x = 0;
 		side.scrollFactor.y = 0;
 		side.antialiasing = true;
-		side.color = isPlusStyle() ? OptionsMenuTheme.current().accent : 0xFFea71fd;
+		side.color = 0xFFea71fd
 		side.screenCenter();
 		// side.flipX = true;
 		add(side);

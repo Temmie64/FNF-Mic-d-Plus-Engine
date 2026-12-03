@@ -276,7 +276,7 @@ class MenuMarathon extends MusicBeatState
 			{
 				substated = true;
 				FlxG.sound.play(Paths.sound('cancelMenu'), 100);
-				openSubState(new micup.Marathon_Substate());
+				openSubState(new Marathon_Substate());
 			}
 			if (controls.ACCEPT && songs.length > 0 && songs[curSelected].difficulties.length > 0)
 			{

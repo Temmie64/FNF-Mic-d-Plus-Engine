@@ -62,7 +62,7 @@ class MenuSurvival extends MusicBeatState
 
 		lime.app.Application.current.window.title = lime.app.Application.current.meta.get('name');
 		loadCurrent();
-		micup.Survival_GameOptions.load();
+		Survival_GameOptions.load();
 		buildSongList();
 		validatePlaylist();
 		if (curSelected < 0 || curSelected >= songs.length)
@@ -279,7 +279,7 @@ class MenuSurvival extends MusicBeatState
 			{
 				substated = true;
 				FlxG.sound.play(Paths.sound('cancelMenu'), 100);
-				openSubState(new micup.Survival_Substate());
+				openSubState(new Survival_Substate());
 			}
 			if (controls.ACCEPT && songs.length > 0)
 			{

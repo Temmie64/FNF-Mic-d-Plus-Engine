@@ -249,11 +249,11 @@ class MenuEndless extends MusicBeatState
 			if (controls.ACCEPT && songs.length > 0)
 			{
 				FlxG.sound.play(Paths.sound('confirmMenu'), 100);
-				micup.Endless_Substate.song = songs[curSelected].songName.toLowerCase();
-				micup.Endless_Substate.songFolder = songs[curSelected].folder;
-				micup.Endless_Substate.difficulties = songs[curSelected].difficulties;
+				Endless_Substate.song = songs[curSelected].songName.toLowerCase();
+				Endless_Substate.songFolder = songs[curSelected].folder;
+				Endless_Substate.difficulties = songs[curSelected].difficulties;
 				substated = true;
-				openSubState(new micup.Endless_Substate());
+				openSubState(new Endless_Substate());
 			}
 		}
 
