@@ -192,7 +192,7 @@ class OptionsState extends MusicBeatState
 		gradientBar.scrollFactor.set(0, 0);
 
 		add(checker);
-		checker.color = 0xFFea71fd
+		checker.color = 0xFFea71fd;
 		checker.scrollFactor.set(0, 0.07);
 
 		side = new FlxSprite(0).loadGraphic(Paths.image('MicUp/Options_Side'));
