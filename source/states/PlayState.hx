@@ -4606,7 +4606,7 @@ class PlayState extends MusicBeatState
 					FlxG.sound.music.stop();
 					FlxG.sound.playMusic(Paths.music('freakyMenu'));
 					if (isMarathon)
-						MusicBeatState.switchState(new mMenuMarathon());
+						MusicBeatState.switchState(new MenuMarathon());
 					else
 						MusicBeatState.switchState(new MenuSurvival());
 				}
