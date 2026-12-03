@@ -3,7 +3,7 @@ package substates.micup;
 import haxe.Json;
 import sys.io.File;
 import sys.FileSystem;
-import states.MenuModifiers;
+import states.mode.MenuModifiers;
 
 typedef ModiVariables =
 {
