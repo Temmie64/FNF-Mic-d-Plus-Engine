@@ -1137,7 +1137,7 @@ jobs:
     steps:
       - name: Send Discord notification
         env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          DISCORD_WEBHOOK: ${{ secrets['DISCORD_WEBHOOK'] }}
           SUMMARY_RESULT: ${{ needs.summary.result }}
           BUILD_CANCELLED: ${{ needs.summary.outputs.cancelled }}
           PUBLISH_RESULT: ${{ needs.publish_dev_build.result }}
