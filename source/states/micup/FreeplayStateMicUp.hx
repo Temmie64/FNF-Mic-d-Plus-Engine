@@ -10,6 +10,7 @@ import backend.SongLoadMetrics;
 import haxe.Timer;
 import backend.AccuracyTools;
 import objects.HealthIcon;
+import objects.MusicPlayerPsychHost;
 import objects.MusicPlayerPsych;
 import options.GameplayChangersSubstate;
 import substates.ChartType;
@@ -33,7 +34,7 @@ import objects.ModImportOverlay;
 #end
 import haxe.Json;
 
-class FreeplayStateMicUp extends MusicBeatState
+class FreeplayStateMicUp extends MusicBeatState implements MusicPlayerPsychHost
 {
 	var songs:Array<SongMetadataPsych> = [];
 
@@ -395,6 +396,36 @@ class FreeplayStateMicUp extends MusicBeatState
 	var holdTime:Float = 0;
 
 	var stopMusicPlay:Bool = false;
+
+	public function musicPlayerControls():Controls
+		return controls;
+
+	public function musicPlayerSongName():String
+		return songs[curSelected].songName;
+
+	public function musicPlayerHoldTime():Float
+		return holdTime;
+
+	public function advanceMusicPlayerHold(elapsed:Float):Void
+		holdTime += elapsed;
+
+	public function resetMusicPlayerHold():Void
+		holdTime = 0;
+
+	public function musicPlayerResetPressed():Bool
+		return (touchPad != null && touchPad.buttonC.justPressed) || controls.RESET;
+
+	public function musicPlayerVocals():FlxSound
+		return vocals;
+
+	public function musicPlayerOpponentVocals():FlxSound
+		return opponentVocals;
+
+	public function setMusicPlayerTip(text:String):Void
+		bottomText.text = text;
+
+	public function restoreMusicPlayerTip():Void
+		bottomText.text = bottomString;
 
 	override function update(elapsed:Float)
 	{
