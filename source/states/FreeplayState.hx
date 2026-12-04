@@ -13,6 +13,7 @@ import objects.HealthIcon;
 import objects.MusicPlayerPsych;
 import options.GameplayChangersSubstate;
 import substates.ResetScoreSubState;
+import substates.ChartType;
 import mobile.input.TouchScrollHandler;
 import flixel.math.FlxMath;
 import flixel.util.FlxDestroyUtil;
@@ -503,8 +504,10 @@ class FreeplayState extends MusicBeatState
 				Paths.freeGraphicsFromMemory();
 			}
 			LoadingState.returnState = FreeplayStateSelector.create();
-			LoadingState.prepareToSong();
-			LoadingState.loadAndSwitchState(new PlayState());
+			new FlxTimer().start(0.9, function(tmr:FlxTimer)
+			{
+				openSubState(new ChartType());
+			});
 			#if !SHOW_LOADING_SCREEN FlxG.sound.music.stop(); #end
 			stopMusicPlay = true;
 

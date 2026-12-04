@@ -279,10 +279,10 @@ jobs:
           test -n "$sdl_library"
           cp -L "$sdl_library" "$out_dir/libSDL2-2.0.so.0"
           cp /usr/share/doc/libsdl2-2.0-0/copyright "$out_dir/SDL2-LICENSE.txt"
-          install -m 755 setup/launch-wayland.sh "$out_dir/PlusEngine-wayland.sh"
+          install -m 755 setup/launch-wayland.sh "$out_dir/Mic'dPlusEngine-wayland.sh"
           patchelf --set-rpath '$ORIGIN' "$out_dir/lime.ndll"
           ldd "$(realpath "$out_dir/lime.ndll")" | grep -F "$(realpath "$out_dir")/libSDL2-2.0.so.0"
-          bash setup/test-lime-wayland.sh "$out_dir/lime.ndll" "$out_dir/PlusEngine"
+          bash setup/test-lime-wayland.sh "$out_dir/lime.ndll" "$out_dir/Mic'dPlusEngine"
           tar -C "$out_dir" -czf "dist/FNF-PlusEngine-linux-wayland-x64.tar.gz" .
 
       - name: Upload artifact

@@ -33,12 +33,12 @@ class LegacySettingsSubState extends BaseOptionsMenu
 		addOption(option);
 		#end
 
-		var option:Option = new Option('Main Menu Style', 'Selects the standard layout or the Plus layout. Plus is opt-in.',
-			'mainMenuStyle', STRING, ['Normal', 'Plus']);
+		var option:Option = new Option('Main Menu Style', 'Selects the standard, Plus, or Mic\'d Up menu layout.',
+			'mainMenuStyle', STRING, ['Normal', 'Plus', 'MicUp']);
 		addOption(option);
 
-		var option:Option = new Option('Freeplay Menu Style', 'Selects the classic Freeplay or the Plus layout. Plus is opt-in.',
-			'freeplayMenuStyle', STRING, ['Normal', 'Plus']);
+		var option:Option = new Option('Freeplay Menu Style', 'Selects the classic, Plus, or Mic\'d Up Freeplay layout.',
+			'freeplayMenuStyle', STRING, ['Normal', 'Plus', 'MicUp']);
 		addOption(option);
 
 		var option:Option = new Option('Options Menu Style', 'Choose the Psych or Kade style for the options menu.',

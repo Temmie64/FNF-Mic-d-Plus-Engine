@@ -16,6 +16,7 @@ import states.MainMenuStateSelector;
 import options.GameplayChangersSubstate;
 import options.OptionsMenuTheme;
 import substates.ResetScoreSubState;
+import substates.ChartType;
 import mobile.input.TouchScrollHandler;
 import backend.ui.md3.MD3ShapeTools;
 import backend.ui.md3.MaterialTextField;
@@ -1574,8 +1575,10 @@ class FreeplayStatePlus extends MusicBeatState
 					Paths.freeGraphicsFromMemory();
 				}
 				LoadingState.returnState = FreeplayStateSelector.create(); // Establecer estado de retorno
-				LoadingState.prepareToSong();
-				LoadingState.loadAndSwitchState(new PlayState());
+				new FlxTimer().start(0.9, function(tmr:FlxTimer)
+				{
+					openSubState(new ChartType());
+				});
 				#if !SHOW_LOADING_SCREEN FlxG.sound.music.stop(); #end
 				stopMusicPlay = true;
 				destroyFreeplayVocals();
