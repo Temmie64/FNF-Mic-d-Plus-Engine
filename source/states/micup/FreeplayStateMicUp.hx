@@ -109,10 +109,10 @@ class FreeplayStateMicUp extends MusicBeatState
 		{
 			FlxTransitionableState.skipNextTransIn = true;
 			persistentUpdate = false;
-			MusicBeatState.switchState(new states.ErrorState(Language.getPhrase('freeplay.errors.no_weeks',
+			MusicBeatState.switchStateFactory(() -> new states.ErrorState(Language.getPhrase('freeplay.errors.no_weeks',
 				'NO WEEKS ADDED FOR FREEPLAY\n\nPress {1} to go to the Week Editor Menu.\nPress {2} to return to Main Menu.', [accept, reject]),
-				function() MusicBeatState.switchState(new states.editors.WeekEditorState()),
-				function() MusicBeatState.switchState(new states.MainMenuState())));
+				function() MusicBeatState.switchStateFactory(() -> new states.editors.WeekEditorState(), states.editors.WeekEditorState),
+				function() MusicBeatState.switchState(states.MainMenuStateSelector.create())), states.ErrorState);
 			return;
 		}
 
@@ -216,6 +216,8 @@ class FreeplayStateMicUp extends MusicBeatState
 			var songText:Alphabet = new Alphabet(90, 320, songs[i].songName, true);
 			songText.targetY = i;
 			grpSongs.add(songText);
+			songText.scaleX = Math.min(1, 980 / songText.width);
+			songText.snapToPosition();
 
 			Mods.currentModDirectory = songs[i].folder;
 			var icon:HealthIcon = new HealthIcon(songs[i].songCharacter);
@@ -292,13 +294,13 @@ class FreeplayStateMicUp extends MusicBeatState
 
 		curDifficulty = Math.round(Math.max(0, Difficulty.defaultList.indexOf(lastDifficultyName)));
 
-		//final space:String = (controls.mobileC) ? "X" : "SPACE";
+		final space:String = (controls.mobileC) ? "X" : "SPACE";
 		final control:String = (controls.mobileC) ? "C" : "CTRL";
 		final reset:String = (controls.mobileC) ? "Y" : "RESET";
 
 		var leText:String = Language.getPhrase('freeplay.psych.tip', Language.getPhrase('freeplay_tip',
-			'Press {1} to open the Gameplay Changers Menu / Press {3} to Reset your Score and Accuracy.'),
-			[control, reset]);
+			'Press {1} to listen to the Song / Press {2} to open the Gameplay Changers Menu / Press {3} to Reset your Score and Accuracy.'),
+			[space, control, reset]);
 		#if (MODS_ALLOWED && sys && !mobile)
 		leText += Language.getPhrase('freeplay.psych.desktop_mod_tip', ' / F5 reloads mods / drop a mod folder to import it.');
 		#end
@@ -325,7 +327,7 @@ class FreeplayStateMicUp extends MusicBeatState
 		changeSelection();
 		updateTexts();
 
-		addTouchPad('LEFT_RIGHT', 'B_C_X_Y_Z');
+		addTouchPad('LEFT_FULL', 'A_B_C_X_Y_Z');
 		addTouchPadCamera();
 		if (touchPad != null)
 			touchPad.updateTrackedButtons();
@@ -359,7 +361,7 @@ class FreeplayStateMicUp extends MusicBeatState
 		persistentUpdate = true;
 		super.closeSubState();
 		removeTouchPad();
-		addTouchPad('LEFT_RIGHT', 'B_C_X_Y_Z');
+		addTouchPad('LEFT_FULL', 'A_B_C_X_Y_Z');
 		addTouchPadCamera();
 		if (touchPad != null)
 			touchPad.updateTrackedButtons();
@@ -439,7 +441,7 @@ class FreeplayStateMicUp extends MusicBeatState
 		if (!player.playingMusic)
 		{
 			#if (MODS_ALLOWED && sys && !mobile)
-			if (FlxG.keys.justPressed.F5)
+			if (FlxG.keys.justPressed.F5 && !FlxG.keys.anyJustPressed(ClientPrefs.keyBinds.get('screenshot')))
 			{
 				reloadModsFromFreeplay();
 				return;
@@ -548,10 +550,19 @@ class FreeplayStateMicUp extends MusicBeatState
 			openSubState(backend.ScriptableSubstate.tryCreate('options.GameplayChangersSubstate', new GameplayChangersSubstate()));
 			removeTouchPad();
 		}
-		else if (instPlaying == curSelected && player.playingMusic){
+		else if (FlxG.keys.justPressed.SPACE || touchPad.buttonX.justPressed)
+		{
+			if (instPlaying != curSelected && !player.playingMusic)
 			{
-				player.pauseOrResume(!player.playing);
+				if (!startSongPreview())
+				{
+					updateTexts(elapsed);
+					super.update(elapsed);
+					return;
+				}
 			}
+			else if (instPlaying == curSelected && player.playingMusic)
+				player.pauseOrResume(!player.playing);
 		}
 		else if ((controls.ACCEPT || touchPad.buttonA.justPressed || touchSongAccept) && !player.playingMusic)
 		{
@@ -568,7 +579,6 @@ class FreeplayStateMicUp extends MusicBeatState
 				return;
 			}
 			PlayState.isStoryMode = false;
-			PlayState.isStoryMode = false;
 			PlayState.isEndless = false;
 			PlayState.isMarathon = false;
 			PlayState.isFreeplay = true;
@@ -581,10 +591,6 @@ class FreeplayStateMicUp extends MusicBeatState
 				trace('CHANGED MOD DIRECTORY, RELOADING STUFF');
 				Paths.freeGraphicsFromMemory();
 			}
-			/*LoadingState.prepareToSong();
-			LoadingState.loadAndSwitchState(new PlayState());
-			#if !SHOW_LOADING_SCREEN FlxG.sound.music.stop(); #end
-			stopMusicPlay = true;*/
 
 			FlxG.sound.play(Paths.sound('confirmMenu'), 100);
 
@@ -604,10 +610,13 @@ class FreeplayStateMicUp extends MusicBeatState
 				FlxTween.tween(item, {alpha: 0}, 0.9, {ease: FlxEase.quartInOut});
 			}
 
+			LoadingState.returnState = states.FreeplayStateSelector.create();
 			new FlxTimer().start(0.9, function(tmr:FlxTimer)
 			{
 				openSubState(new ChartType());
 			});
+			#if !SHOW_LOADING_SCREEN FlxG.sound.music.stop(); #end
+			stopMusicPlay = true;
 
 			destroyFreeplayVocals();
 			#if (MODS_ALLOWED && DISCORD_ALLOWED)
@@ -625,6 +634,81 @@ class FreeplayStateMicUp extends MusicBeatState
 		updateTexts(elapsed);
 		super.update(elapsed);
 		updateFreeplayVisuals(elapsed);
+	}
+
+	function startSongPreview():Bool
+	{
+		destroyFreeplayVocals();
+		FlxG.sound.music.volume = 0;
+
+		Mods.currentModDirectory = songs[curSelected].folder;
+		var songName:String = Paths.formatToSongPath(songs[curSelected].songName);
+		var chartName:String = Highscore.formatSong(songName, curDifficulty);
+		if (!loadChartWithChecker(chartName, songName))
+			return false;
+
+		if (PlayState.SONG.needsVoices)
+		{
+			vocals = new FlxSound();
+			try
+			{
+				var playerVocals:String = getVocalFromCharacter(PlayState.SONG.player1);
+				var loadedVocals = Paths.voices(PlayState.SONG.song,
+					(playerVocals != null && playerVocals.length > 0) ? playerVocals : 'Player');
+				if (loadedVocals == null)
+					loadedVocals = Paths.voices(PlayState.SONG.song);
+
+				if (loadedVocals != null && loadedVocals.length > 0)
+				{
+					vocals.load(loadedVocals);
+					FlxG.sound.list.add(vocals);
+					vocals.persist = vocals.looped = true;
+					vocals.volume = 0.8;
+					vocals.play();
+					vocals.pause();
+				}
+				else
+					vocals = FlxDestroyUtil.destroy(vocals);
+			}
+			catch (e:Dynamic)
+			{
+				trace('Could not load player vocals for Freeplay preview: $e');
+				vocals = FlxDestroyUtil.destroy(vocals);
+			}
+
+			opponentVocals = new FlxSound();
+			try
+			{
+				var opponentVocal:String = getVocalFromCharacter(PlayState.SONG.player2);
+				var loadedOpponentVocals = Paths.voices(PlayState.SONG.song,
+					(opponentVocal != null && opponentVocal.length > 0) ? opponentVocal : 'Opponent');
+				if (loadedOpponentVocals != null && loadedOpponentVocals.length > 0)
+				{
+					opponentVocals.load(loadedOpponentVocals);
+					FlxG.sound.list.add(opponentVocals);
+					opponentVocals.persist = opponentVocals.looped = true;
+					opponentVocals.volume = 0.8;
+					opponentVocals.play();
+					opponentVocals.pause();
+				}
+				else
+					opponentVocals = FlxDestroyUtil.destroy(opponentVocals);
+			}
+			catch (e:Dynamic)
+			{
+				trace('Could not load opponent vocals for Freeplay preview: $e');
+				opponentVocals = FlxDestroyUtil.destroy(opponentVocals);
+			}
+		}
+
+		FlxG.sound.playMusic(Paths.inst(PlayState.SONG.song), 0.8);
+		FlxG.sound.music.pause();
+		instPlaying = curSelected;
+		player.playingMusic = true;
+		player.curTime = 0;
+		player.switchPlayMusic();
+		player.pauseOrResume(true);
+		return true;
 	}
 
 	function updateFreeplayVisuals(elapsed:Float):Void
@@ -801,7 +885,7 @@ class FreeplayStateMicUp extends MusicBeatState
 		}
 
 		PlayState.storyWeek = songs[curSelected].week;
-		Difficulty.loadFromWeek();
+		Difficulty.loadForSong(songs[curSelected].songName);
 
 		var savedDiff:String = songs[curSelected].lastDifficulty;
 		var lastDiff:Int = Difficulty.list.indexOf(lastDifficultyName);
