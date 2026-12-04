@@ -10,11 +10,9 @@ import backend.SongLoadMetrics;
 import haxe.Timer;
 import backend.AccuracyTools;
 import objects.HealthIcon;
-import objects.MusicPlayerPsychHost;
 import objects.MusicPlayerPsych;
 import options.GameplayChangersSubstate;
 import substates.ResetScoreSubState;
-import substates.ChartType;
 import mobile.input.TouchScrollHandler;
 import flixel.math.FlxMath;
 import flixel.util.FlxDestroyUtil;
@@ -29,7 +27,7 @@ import objects.ModImportOverlay;
 #end
 import haxe.Json;
 
-class FreeplayState extends MusicBeatState implements MusicPlayerPsychHost
+class FreeplayState extends MusicBeatState
 {
 	var songs:Array<SongMetadataPsych> = [];
 
@@ -272,36 +270,6 @@ class FreeplayState extends MusicBeatState implements MusicPlayerPsychHost
 
 	var stopMusicPlay:Bool = false;
 
-	public function musicPlayerControls():Controls
-		return controls;
-
-	public function musicPlayerSongName():String
-		return songs[curSelected].songName;
-
-	public function musicPlayerHoldTime():Float
-		return holdTime;
-
-	public function advanceMusicPlayerHold(elapsed:Float):Void
-		holdTime += elapsed;
-
-	public function resetMusicPlayerHold():Void
-		holdTime = 0;
-
-	public function musicPlayerResetPressed():Bool
-		return (touchPad != null && touchPad.buttonC.justPressed) || controls.RESET;
-
-	public function musicPlayerVocals():FlxSound
-		return vocals;
-
-	public function musicPlayerOpponentVocals():FlxSound
-		return opponentVocals;
-
-	public function setMusicPlayerTip(text:String):Void
-		bottomText.text = text;
-
-	public function restoreMusicPlayerTip():Void
-		bottomText.text = bottomString;
-
 	override function update(elapsed:Float)
 	{
 		#if (MODS_ALLOWED && sys && !mobile)
@@ -535,10 +503,8 @@ class FreeplayState extends MusicBeatState implements MusicPlayerPsychHost
 				Paths.freeGraphicsFromMemory();
 			}
 			LoadingState.returnState = FreeplayStateSelector.create();
-			new FlxTimer().start(0.9, function(tmr:FlxTimer)
-			{
-				openSubState(new ChartType());
-			});
+			LoadingState.prepareToSong();
+			LoadingState.loadAndSwitchState(new PlayState());
 			#if !SHOW_LOADING_SCREEN FlxG.sound.music.stop(); #end
 			stopMusicPlay = true;
 

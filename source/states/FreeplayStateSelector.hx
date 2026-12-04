@@ -5,7 +5,6 @@ import backend.Mods;
 import backend.ScriptableState;
 import flixel.FlxState;
 import states.plus.FreeplayStatePlus;
-import states.micup.FreeplayStateMicUp;
 
 class FreeplayStateSelector
 {
@@ -16,8 +15,6 @@ class FreeplayStateSelector
 			return ScriptableState.tryCreate('FreeplayState', new FreeplayState());
 		#end
 
-		if (ClientPrefs.data.freeplayMenuStyle == 'MicUp')
-			return ScriptableState.tryCreate('FreeplayStateMicUp', new FreeplayStateMicUp());
 		return ClientPrefs.data.freeplayMenuStyle == 'Plus'
 			? ScriptableState.tryCreate('FreeplayStatePlus', new FreeplayStatePlus())
 			: ScriptableState.tryCreate('FreeplayState', new FreeplayState());

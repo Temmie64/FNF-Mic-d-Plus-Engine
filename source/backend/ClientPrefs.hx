@@ -205,8 +205,8 @@ import mobile.backend.PsychJNI;
 	public var heyIntro:Bool = false; // Boyfriend and Girlfriend do Hey! animation on countdown Go!
 	public var breakTimer:Bool = false; // Show timer when next notes are approaching
 	public var usePsychFreeplay:Bool = true; // Legacy compatibility mirror for freeplayMenuStyle
-	public var mainMenuStyle:String = 'Normal'; // Normal, Plus, MicUp
-	public var freeplayMenuStyle:String = 'Normal'; // Normal, Plus, MicUp
+	public var mainMenuStyle:String = 'Normal'; // Normal, Plus
+	public var freeplayMenuStyle:String = 'Normal'; // Normal, Plus
 	public var optionsMenuStyle:String = 'Psych';
 	public var cneStyleDragCharacter:Bool = false;
 	public var canDragCameraStage:Bool = true;
@@ -777,23 +777,12 @@ class ClientPrefs
 	{
 		data.mainMenuStyle = normalizeMenuStyle(data.mainMenuStyle);
 		data.freeplayMenuStyle = normalizeMenuStyle(data.freeplayMenuStyle);
-		data.usePsychFreeplay = data.freeplayMenuStyle == 'Normal';
+		data.usePsychFreeplay = data.freeplayMenuStyle != 'Plus';
 	}
 
 	static function normalizeMenuStyle(style:String):String
 	{
-		if (style == null)
-			return 'Normal';
-
-		switch (style.toLowerCase())
-		{
-			case 'plus':
-				return 'Plus';
-			case 'micup':
-				return 'MicUp';
-			default:
-				return 'Normal';
-		}
+		return style != null && style.toLowerCase() == 'plus' ? 'Plus' : 'Normal';
 	}
 
 	static function getInterpolatedDrawFramerate(safeFramerate:Int):Int

@@ -840,11 +840,18 @@ class TitleState extends MusicBeatState
 		remove(ngSpr);
 		remove(credGroup);
 		FlxG.camera.flash(FlxColor.WHITE, flashDuration);
+		logoBl.scale.set(0.45, 0.45);
+		logoBl.updateHitbox();
+		logoBl.screenCenter();
+		var logoX:Float = logoBl.x;
+		var logoY:Float = logoBl.y;
+		logoBl.scale.set(0.6, 0.6);
+		logoBl.updateHitbox();
 		FlxTween.tween(logoBl, {
 			'scale.x': 0.45,
 			'scale.y': 0.45,
-			x: -165,
-			y: -125
+			x: logoX,
+			y: logoY
 		}, 1.3, {ease: FlxEase.expoInOut, startDelay: 1.3});
 		FlxTween.tween(gfDance, {y: 20}, 2.3, {ease: FlxEase.expoInOut, startDelay: 0.8});
 		titleText.visible = true;

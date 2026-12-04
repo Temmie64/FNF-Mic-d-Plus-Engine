@@ -1,16 +1,17 @@
 package objects;
 
 import flixel.group.FlxGroup;
-import import flixel.sound.FlxSound;
 import flixel.ui.FlxBar;
 import flixel.util.FlxStringUtil;
+import states.FreeplayState as FreeplayState_Psych;
 
 /**
  * Music player used for Freeplay
  */
+@:access(states.FreeplayState)
 class MusicPlayerPsych extends FlxGroup
 {
-	public var instance:MusicPlayerPsychHost;
+	public var instance:FreeplayState_Psych;
 	public var controls:Controls;
 
 	public var playing(get, never):Bool;
@@ -31,12 +32,12 @@ class MusicPlayerPsych extends FlxGroup
 	var holdPitchTime:Float = 0;
 	var playbackRate(default, set):Float = 1;
 
-	public function new(instance:MusicPlayerPsychHost)
+	public function new(instance:FreeplayState_Psych)
 	{
 		super();
 
 		this.instance = instance;
-		this.controls = instance.musicPlayerControls();
+		this.controls = instance.controls;
 
 		var xPos:Float = FlxG.width * 0.7;
 
@@ -88,11 +89,13 @@ class MusicPlayerPsych extends FlxGroup
 			return;
 		}
 
-		var songName:String = instance.musicPlayerSongName();
+		var songName:String = instance.songs[FreeplayState_Psych.curSelected].songName;
 		if (playing && !wasPlaying)
 			songTxt.text = Language.getPhrase('musicplayer_playing', 'PLAYING: {1}', [songName]);
 		else
 			songTxt.text = Language.getPhrase('musicplayer_paused', 'PLAYING: {1} (PAUSED)', [songName]);
+
+		// if(FlxG.keys.justPressed.K) trace('Time: ${FreeplayState_Psych.vocals.time}, Playing: ${FreeplayState_Psych.vocals.playing}');
 
 		if (controls.UI_LEFT_P)
 		{
@@ -102,7 +105,7 @@ class MusicPlayerPsych extends FlxGroup
 			pauseOrResume();
 
 			curTime = FlxG.sound.music.time - 1000;
-			instance.resetMusicPlayerHold();
+			instance.holdTime = 0;
 
 			if (curTime < 0)
 				curTime = 0;
@@ -118,7 +121,7 @@ class MusicPlayerPsych extends FlxGroup
 			pauseOrResume();
 
 			curTime = FlxG.sound.music.time + 1000;
-			instance.resetMusicPlayerHold();
+			instance.holdTime = 0;
 
 			if (curTime > FlxG.sound.music.length)
 				curTime = FlxG.sound.music.length;
@@ -129,8 +132,8 @@ class MusicPlayerPsych extends FlxGroup
 
 		if (controls.UI_LEFT || controls.UI_RIGHT)
 		{
-			instance.advanceMusicPlayerHold(elapsed);
-			if (instance.musicPlayerHoldTime() > 0.5)
+			instance.holdTime += elapsed;
+			if (instance.holdTime > 0.5)
 			{
 				curTime += 40000 * elapsed * (controls.UI_LEFT ? -1 : 1);
 			}
@@ -178,7 +181,7 @@ class MusicPlayerPsych extends FlxGroup
 			}
 		}
 
-		if (instance.musicPlayerResetPressed())
+		if (instance.touchPad.buttonC.justPressed || controls.RESET)
 		{
 			playbackRate = 1;
 			setPlaybackRate();
@@ -189,19 +192,17 @@ class MusicPlayerPsych extends FlxGroup
 
 		if (playing)
 		{
-			var vocals:FlxSound = instance.musicPlayerVocals();
-			var opponentVocals:FlxSound = instance.musicPlayerOpponentVocals();
-			if (vocals != null)
-				vocals.volume = (vocals.length > FlxG.sound.music.time) ? 0.8 : 0;
-			if (opponentVocals != null)
-				opponentVocals.volume = (opponentVocals.length > FlxG.sound.music.time) ? 0.8 : 0;
+			if (FreeplayState_Psych.vocals != null)
+				FreeplayState_Psych.vocals.volume = (FreeplayState_Psych.vocals.length > FlxG.sound.music.time) ? 0.8 : 0;
+			if (FreeplayState_Psych.opponentVocals != null)
+				FreeplayState_Psych.opponentVocals.volume = (FreeplayState_Psych.opponentVocals.length > FlxG.sound.music.time) ? 0.8 : 0;
 
-			if ((vocals != null
-				&& vocals.length > FlxG.sound.music.time
-				&& Math.abs(FlxG.sound.music.time - vocals.time) >= 25)
-				|| (opponentVocals != null
-					&& opponentVocals.length > FlxG.sound.music.time
-					&& Math.abs(FlxG.sound.music.time - opponentVocals.time) >= 25))
+			if ((FreeplayState_Psych.vocals != null
+				&& FreeplayState_Psych.vocals.length > FlxG.sound.music.time
+				&& Math.abs(FlxG.sound.music.time - FreeplayState_Psych.vocals.time) >= 25)
+				|| (FreeplayState_Psych.opponentVocals != null
+					&& FreeplayState_Psych.opponentVocals.length > FlxG.sound.music.time
+					&& Math.abs(FlxG.sound.music.time - FreeplayState_Psych.opponentVocals.time) >= 25))
 			{
 				pauseOrResume();
 				setVocalsTime(FlxG.sound.music.time);
@@ -216,12 +217,10 @@ class MusicPlayerPsych extends FlxGroup
 
 	function setVocalsTime(time:Float)
 	{
-		var vocals:FlxSound = instance.musicPlayerVocals();
-		var opponentVocals:FlxSound = instance.musicPlayerOpponentVocals();
-		if (vocals != null && vocals.length > time)
-			vocals.time = time;
-		if (opponentVocals != null && opponentVocals.length > time)
-			opponentVocals.time = time;
+		if (FreeplayState_Psych.vocals != null && FreeplayState_Psych.vocals.length > time)
+			FreeplayState_Psych.vocals.time = time;
+		if (FreeplayState_Psych.opponentVocals != null && FreeplayState_Psych.opponentVocals.length > time)
+			FreeplayState_Psych.opponentVocals.time = time;
 	}
 
 	public function pauseOrResume(resume:Bool = false)
@@ -231,23 +230,23 @@ class MusicPlayerPsych extends FlxGroup
 			if (!FlxG.sound.music.playing)
 				FlxG.sound.music.resume();
 
-			var vocals:FlxSound = instance.musicPlayerVocals();
-			var opponentVocals:FlxSound = instance.musicPlayerOpponentVocals();
-			if (vocals != null && vocals.length > FlxG.sound.music.time && !vocals.playing)
-				vocals.resume();
-			if (opponentVocals != null && opponentVocals.length > FlxG.sound.music.time && !opponentVocals.playing)
-				opponentVocals.resume();
+			if (FreeplayState_Psych.vocals != null
+				&& FreeplayState_Psych.vocals.length > FlxG.sound.music.time
+				&& !FreeplayState_Psych.vocals.playing)
+				FreeplayState_Psych.vocals.resume();
+			if (FreeplayState_Psych.opponentVocals != null
+				&& FreeplayState_Psych.opponentVocals.length > FlxG.sound.music.time
+				&& !FreeplayState_Psych.opponentVocals.playing)
+				FreeplayState_Psych.opponentVocals.resume();
 		}
 		else
 		{
 			FlxG.sound.music.pause();
 
-			var vocals:FlxSound = instance.musicPlayerVocals();
-			var opponentVocals:FlxSound = instance.musicPlayerOpponentVocals();
-			if (vocals != null)
-				vocals.pause();
-			if (opponentVocals != null)
-				opponentVocals.pause();
+			if (FreeplayState_Psych.vocals != null)
+				FreeplayState_Psych.vocals.pause();
+			if (FreeplayState_Psych.opponentVocals != null)
+				FreeplayState_Psych.opponentVocals.pause();
 		}
 	}
 
@@ -263,18 +262,18 @@ class MusicPlayerPsych extends FlxGroup
 			i.visible = playingMusic;
 
 		holdPitchTime = 0;
-		instance.resetMusicPlayerHold();
+		instance.holdTime = 0;
 		playbackRate = 1;
 		updatePlaybackTxt();
 
 		if (playingMusic)
 		{
-			final space:String = (instance.musicPlayerControls().mobileC) ? "X" : "SPACE";
-			final escape:String = (instance.musicPlayerControls().mobileC) ? "B" : "ESCAPE";
-			final reset:String = (instance.musicPlayerControls().mobileC) ? "C" : "R";
+			final space:String = (instance.controls.mobileC) ? "X" : "SPACE";
+			final escape:String = (instance.controls.mobileC) ? "B" : "ESCAPE";
+			final reset:String = (instance.controls.mobileC) ? "C" : "R";
 
-			instance.setMusicPlayerTip(Language.getPhrase('musicplayer_tip', 'Press {1} to Pause / Press {2} to Exit / Press {3} to Reset the Song',
-				[space, escape, reset]));
+			instance.bottomText.text = Language.getPhrase('musicplayer_tip', 'Press {1} to Pause / Press {2} to Exit / Press {3} to Reset the Song',
+				[space, escape, reset]);
 			positionSong();
 
 			progressBar.setRange(0, FlxG.sound.music.length);
@@ -289,7 +288,7 @@ class MusicPlayerPsych extends FlxGroup
 			progressBar.setParent(null, "");
 			progressBar.numDivisions = 0;
 
-			instance.restoreMusicPlayerTip();
+			instance.bottomText.text = instance.bottomString;
 			// positionHighscore() ya no existe, eliminado
 		}
 		progressBar.updateBar();
@@ -313,7 +312,7 @@ class MusicPlayerPsych extends FlxGroup
 
 	function positionSong()
 	{
-		var length:Int = instance.musicPlayerSongName().length;
+		var length:Int = instance.songs[FreeplayState_Psych.curSelected].songName.length;
 		var shortName:Bool = length < 5; // Fix for song names like Ugh, Guns
 		songTxt.x = FlxG.width - songTxt.width - 6;
 		if (shortName)
@@ -365,12 +364,10 @@ class MusicPlayerPsych extends FlxGroup
 	function setPlaybackRate()
 	{
 		FlxG.sound.music.pitch = playbackRate;
-		var vocals:FlxSound = instance.musicPlayerVocals();
-		var opponentVocals:FlxSound = instance.musicPlayerOpponentVocals();
-		if (vocals != null)
-			vocals.pitch = playbackRate;
-		if (opponentVocals != null)
-			opponentVocals.pitch = playbackRate;
+		if (FreeplayState_Psych.vocals != null)
+			FreeplayState_Psych.vocals.pitch = playbackRate;
+		if (FreeplayState_Psych.opponentVocals != null)
+			FreeplayState_Psych.opponentVocals.pitch = playbackRate;
 	}
 
 	function get_playing():Bool

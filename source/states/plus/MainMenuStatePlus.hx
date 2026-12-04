@@ -418,7 +418,7 @@ class MainMenuStatePlus extends MusicBeatState
 	{
 		switch (option)
 		{
-			case 'story_mode': MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('PlaySelectionState', function() return new PlaySelectionState()));
+			case 'story_mode': MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('StoryMenuState', function() return new StoryMenuState()));
 			case 'freeplay': MusicBeatState.switchState(FreeplayStateSelector.create());
 			#if MODS_ALLOWED
 			case 'mods': MusicBeatState.switchState(backend.ScriptableState.tryCreateLazy('ModsMenuState', function() return new ModsMenuState()));

@@ -20,11 +20,11 @@ class HealthIcon extends FlxSprite
 
 	public var baseScale:Float = 1.0;
 
-	public function new(char:String = 'face', isPlayer:Bool = false, ?allowGPU:Bool = true, ?animFPS:Int = 24, ?forceAnimated:Bool = false)
+	public function new(char:String = 'face', isPlayer:Bool = false, ?allowGPU:Bool = true, ?animFPS:Int = 24)
 	{
 		super();
 		this.isPlayer = isPlayer;
-		changeIcon(char, allowGPU, forceAnimated, animFPS);
+		changeIcon(char, allowGPU, false, animFPS);
 		scrollFactor.set();
 	}
 
