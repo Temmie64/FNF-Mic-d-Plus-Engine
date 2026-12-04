@@ -1,7 +1,7 @@
 package objects;
 
 import flixel.group.FlxGroup;
-import flixel.system.FlxSound;
+import import flixel.sound.FlxSound;
 import flixel.ui.FlxBar;
 import flixel.util.FlxStringUtil;
 

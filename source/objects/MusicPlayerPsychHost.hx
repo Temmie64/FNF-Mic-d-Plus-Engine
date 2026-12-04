@@ -1,6 +1,6 @@
 package objects;
 
-import flixel.system.FlxSound;
+import import flixel.sound.FlxSound;
 
 interface MusicPlayerPsychHost
 {
